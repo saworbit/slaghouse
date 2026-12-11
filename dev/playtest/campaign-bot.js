@@ -216,9 +216,13 @@ window.campaignBot = () => {
 
   return g => {
     const b = g.player.body, now = g.time.now;
-    if (player !== g.player || graph !== NAV) {
-      player = g.player; graph = NAV; walk = plan = action = focus = motion = detour = anchor = healTry = null; timeout = 0; failedEdges = new Map(); progress = now; blind = []; passed = new Map();
+    if (player !== g.player) {                                         // a new run or act: start over
+      player = g.player; graph = null; focus = motion = anchor = healTry = null; progress = now; blind = []; passed = new Map();
     }
+    // A rebuilt graph (a tile broke) renumbers the nodes, so drop what is planned on it. What the bot has learned stays:
+    // its foe, how long since it hurt it, the blind spots and the passed-over pickups. Forgetting those on every broken
+    // crate meant a shot that only broke crates always looked like progress (#218).
+    if (graph !== NAV) { graph = NAV; walk = plan = action = detour = null; timeout = 0; failedEdges = new Map(); }
     if (g.perkOffer) {
       const choice = priority.find(id => g.perkOffer.includes(id)) || g.perkOffer[0];
       const hud = game.scene.getScene('Hud');
