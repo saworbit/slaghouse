@@ -86,7 +86,9 @@ window.campaignBot = () => {
     return n < 0 || Number.isFinite(ensureWalk(g, start).dist[n]);
   }
 
-  function choosePosition(g, start, value) {
+  // walkK prices a step of the walk there against the spot's value. A route station is somewhere it has to get to, so
+  // the walk counts for little: priced in full, a spot beside the lift with crates in the way beat the walk round.
+  function choosePosition(g, start, value, walkK = 3) {
     if (start < 0) return;
     const b = player.body, current = NAV.nodes[start];
     ensureWalk(g, start);
@@ -96,7 +98,7 @@ window.campaignBot = () => {
       const distance = Math.hypot(x - b.center.x, feet - b.bottom);
       const unreachable = !Number.isFinite(walkCost);
       if (unreachable && feet < b.bottom - 230) continue;
-      const candidate = value(x, feet - 14) + (unreachable ? 115 + distance * 0.34 : walkCost * 3) + (i === start ? -9 : 0);
+      const candidate = value(x, feet - 14) + (unreachable ? 115 + distance * 0.34 : walkCost * walkK) + (i === start ? -9 : 0);
       if (candidate < score) { best = i; score = candidate; }
     }
     const target = NAV.nodes[best];
@@ -301,7 +303,7 @@ window.campaignBot = () => {
         const sight = g.los(x, eye, targetX, targetY);
         const softCover = rail && g.losHard(x, eye, targetX, targetY);
         return (sight ? 0 : softCover ? 55 : 300) + Math.abs(dist - (foe === g.boss ? 200 : 135)) + hazard;
-      });
+      }, objective ? 0.3 : 3);
       timeout = now + 420;
     }
     if (!direct && plan) { gx = plan.x; gy = plan.feet; }
