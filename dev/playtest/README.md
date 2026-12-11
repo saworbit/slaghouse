@@ -60,6 +60,7 @@ falls.
 | `--min-wins=7` | Passes if at least that many of the full campaigns win. A lost or stalled one prints as `LOST`; page and harness errors still fail |
 | `--lab` | Lab sweeps, menu and gamepad controls, room changes and the roster tally, presets, snapshots, reset and save isolation |
 | `--lab-sweep` | Weapon, enemy and hazard sweeps only |
+| `--only=<text>` | Of the checks the other options select, runs only those whose names contain the text, ignoring case. Separate alternatives with `\|`: `--only='#189\|keys follow'`. The text is plain, not a pattern. A check that a kept one needs still runs (the checkpoint save, for the legacy and damaged saves). Every campaign that runs must win, unless the filter keeps all the seeds. A filter that matches no check exits with status 2 |
 | `--help` | Prints the options. An unknown option or a bad `--seeds` value exits with status 2 |
 
 The default run's eight Normal seeds pass when at least seven win, and CI runs the eight-seed Brutal check as its own
@@ -68,6 +69,12 @@ page or the harness still fails. Run this command to repeat it.
 
 ```bash
 node dev/playtest/run.mjs --campaign --brutal --seeds=91,137,7,11,21,4,6,14 --min-wins=7
+```
+
+To work on one check, name it. This runs the four route checks in a few seconds:
+
+```bash
+node dev/playtest/run.mjs --quick --only='#189'
 ```
 
 Page errors and console errors fail the check. The runner exits with status 1 and names the failing checks.
