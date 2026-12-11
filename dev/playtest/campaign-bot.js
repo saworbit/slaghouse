@@ -367,6 +367,10 @@ window.campaignBot = () => {
         else if (ground && incoming) { jump = press = true; dash = false; }
       }
     }
+    // Don't walk into ground that burns: stepping out of a puddle and then following the route straight back in took
+    // a fire tick each lap (#215). Wait at its edge; puddles and landing spots pass in a few seconds, and the detour
+    // rule above still breaks a long wait.
+    if (ground && !hot && dir && !dash && !action && hazardAt(g, px + dir * 18, b.bottom) && g.standAt(px + dir * 18, b.bottom + 3)) dir = 0;
     // the Wyrm skimming along this floor: hop over the head as it gets here
     for (const e of wyrms) if (ground && e.ai === 'leap' && e.pattern === 'skim' && Math.abs(b.bottom - e.floorY) < 40) {
       const gap = (px - e.hx) * Math.sign(e.vx);
