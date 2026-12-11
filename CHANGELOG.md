@@ -7,6 +7,10 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Added
 
+- `run.mjs --only=<text>` runs only the checks whose names contain the text, with `|` between alternatives, so one
+  check can be worked on without waiting for the rest: `node dev/playtest/run.mjs --quick --only='#189'` runs the four
+  route checks in a few seconds. It works with `--quick`, `--campaign`, `--lab` and `--lab-sweep`, and a filter that
+  matches no check exits with status 2 (#219).
 - A static check that every AAC clip in `sfx_bank_aac.js` and `music_bank_aac.js` carries the MP4 edit list that skips
   AAC's encoder priming, so a one-shot starts on time where Ogg Opus won't decode. It also checks that the priming
   (1024 samples, 21 ms) is shorter than each looping track's 100 ms pad, so a decoder that ignored the edit list still
