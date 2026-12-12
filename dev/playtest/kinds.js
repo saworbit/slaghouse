@@ -5,7 +5,7 @@
 //   - name an update method the scene has (its per-frame brain), and if it names setup, visuals, death, armour,
 //     contact, bossArmour or bossContact, a method the scene has too, with marks left out, 'net' or 'none'
 //   - carry the right type for each value killEnemy reads off the record, and ragdoll: true exactly when RAG has
-//     ragdoll art for it
+//     ragdoll art for it; and the right shape for intro, barNotches, part, segment and ballProof (#220)
 //   - spawn on its start frame
 //   - run for a while beside the player, take a hit, die and clear away without an error
 // KC.check(['wasp', 'tick']) checks only those. Returns { fails: [...], kinds: n }; an empty list is a pass.
@@ -31,8 +31,16 @@ window.KC = (() => {
       const missing = ['setup', 'visuals', 'death', 'armour', 'contact', 'bossArmour', 'bossContact'].filter(f => D[f] !== undefined && typeof g[D[f]] !== 'function');
       if (missing.length) { for (const f of missing) say(`${f} '${D[f]}' isn't a GameScene method`); continue; }
       if (D.marks !== undefined && D.marks !== 'net' && D.marks !== 'none') say(`marks '${D.marks}' should be left out, 'net' or 'none'`);
-      // the values killEnemy reads off the record (#145)
       const show = v => JSON.stringify(v);
+      // what warpIn and the shared part rules read off the record (#220)
+      const text = v => typeof v === 'string' && v.length > 0, I = D.intro;
+      if (I !== undefined && !(I.card ? Array.isArray(I.card) && I.card.length === 2 && I.card.every(text) : text(I.minibar) && text(I.call) && typeof I.shake === 'number' && I.shake > 0)) {
+        say(`intro should be { card: [name, subtitle] } or { minibar, call, shake }, got ${show(I)}`);
+      }
+      if (I && I.cam !== undefined && !(typeof I.cam === 'number' && I.cam > 0)) say(`intro.cam should be a number above 0, got ${show(I.cam)}`);
+      if (D.barNotches !== undefined && !(Array.isArray(D.barNotches) && D.barNotches.every(v => typeof v === 'number' && v > 0 && v < 1))) say(`barNotches should be fractions of its health, got ${show(D.barNotches)}`);
+      for (const f of ['part', 'segment', 'ballProof']) if (D[f] !== undefined && D[f] !== true) say(`${f} should be true or left out, got ${show(D[f])}`);
+      // the values killEnemy reads off the record (#145)
       for (const f of ['ragdoll', 'haywire', 'noAirStyle', 'noGibs', 'burstSparks', 'burstFire', 'skipOneLeft']) if (D[f] !== undefined && D[f] !== true) say(`${f} should be true or left out, got ${show(D[f])}`);
       for (const f of ['killZoom', 'killStop', 'gibPower', 'gibSpread', 'winDelay']) if (D[f] !== undefined && !(typeof D[f] === 'number' && D[f] > 0)) say(`${f} should be a number above 0, got ${show(D[f])}`);
       if (D.killShake !== undefined && !(Array.isArray(D.killShake) && D.killShake.length === 2 && D.killShake.every(v => typeof v === 'number' && v > 0))) say(`killShake should be [ms, intensity], got ${show(D.killShake)}`);
