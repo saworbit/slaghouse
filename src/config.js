@@ -307,7 +307,8 @@ const DIFFS = [                                        // title screen: left / r
   { name: 'BRUTAL', dmg: 1.4, hp: 1.25, score: 1.5 },
 ];
 const optNum = (key, def, lo, hi) => { try { const v = parseFloat(localStorage.getItem('slaghouse.' + key)); return v >= lo && v <= hi ? v : def; } catch (err) { return def; } };
-const OPTS = { shake: optNum('shake', 1, 0, 1), music: optNum('music', 1, 0, 1), sfx: optNum('sfx', 1, 0, 1), diff: optNum('diff', 1, 0, 2) | 0, flash: optNum('flash', 1, 0, 1), mut: optNum('mut', 0, 0, 5) | 0, muted: optNum('muted', 0, 0, 1) | 0 };   // pause menu / title options, remembered
+const OPTS = { shake: optNum('shake', 1, 0, 1), music: optNum('music', 1, 0, 1), sfx: optNum('sfx', 1, 0, 1), diff: optNum('diff', 1, 0, 2) | 0, flash: optNum('flash', 1, 0, 1), mut: optNum('mut', 0, 0, 5) | 0, muted: optNum('muted', 0, 0, 1) | 0, gore: optNum('gore', 1, 0, 2) | 0 };   // pause menu / title options, remembered
+const GORE_NAMES = ['LESS', 'NORMAL', 'MORE'], GORE_AMT = [0, 1, 1.7];   // OPTIONS: how much the gore layer adds. LESS is none of it: the blood and chunks the game itself throws stay
 // run mutators (OPTIONS): one at a time, remembered
 const MUTATORS = [
   { id: 'none', name: 'NONE', d: 'THE FOUNDRY AS IT COMES.' },

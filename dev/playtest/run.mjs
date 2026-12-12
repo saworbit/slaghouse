@@ -14,8 +14,9 @@
 //     corner you ducked round
 //   - the cosmetic layer (pol.js): a hit, a kill, a wind-up, a blast, a hurt foe, a chain, a weapon swap and a long
 //     fall each still show their marks and particles (#230)
-//   - the gore layer (gore.js): a hit, a kill and its pool, a burst corpse, a blast, a broken tile, a chipped wall,
-//     a kill-cam, a hurt player, wet boots and your death each still show, and the layer draws no Math.random
+//   - the gore layer (gore.js): a hit, a kill and its pool, each weapon kill of its own, the GORE option, a burst
+//     corpse, a blast, a broken tile, a chipped wall, a kill-cam, a hurt player, wet boots and your death each still
+//     show, and the layer draws no Math.random
 //   - the wreckage rules (wreck.js): more chunks off a burst body, harder tile damage and a longer reach to drums
 //     from a blast, and a fast chunk that hurts a foe once
 //   - every arena's nav graph, with the player's long drops and wall climbs: each standing cell reaches the start
@@ -884,7 +885,7 @@ try {
     const page = await open(ctx, ['pol']);
     return (await page.evaluate(() => PL.check())).fails;
   });
-  await check('the gore layer shows a hit, a kill, a headshot, the trail off a hurt foe, a shot and a burst corpse, a blast, a broken tile, a chipped wall, a kill-cam, a hurt player, wet boots and your death, and draws no seeded random number', async ctx => {
+  await check('the gore layer shows a hit, a kill, a headshot, the trail off a hurt foe, a shot and a burst corpse, a blast, a broken tile, a chipped wall, a kill-cam, a hurt player, wet boots, your death, each weapon kill of its own and the GORE option, and draws no seeded random number', async ctx => {
     const page = await open(ctx, ['gore']);
     return (await page.evaluate(() => GO.check())).fails;
   });

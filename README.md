@@ -66,7 +66,8 @@ there.
 
 The title menu also has **OVERTIME**, **DAILY**, **BOSS RUSH**, **CODEX**, **ARMORY**, **MEDALS** and **OPTIONS**.
 OPTIONS has five mutators: Glass Cannon, Swarm, Moon Boots, Lights Out and Vampire. It also shows the full list of
-controls. The mouse wheel turns the CODEX pages and moves through the other lists. To go back, select **< BACK**,
+controls. **GORE** there sets how much extra blood and rubble a fight throws: LESS, NORMAL or MORE. It changes
+nothing in play. The mouse wheel turns the CODEX pages and moves through the other lists. To go back, select **< BACK**,
 click the right mouse button or push **Esc**.
 
 > [!NOTE]
@@ -530,7 +531,7 @@ The game keeps its data in `localStorage` only. All keys start with `slaghouse.`
 | `slaghouse.mastery` | Kills with each weapon |
 | `slaghouse.medals`, `slaghouse.seen` | Medals, and the enemy kinds that the CODEX shows |
 | `slaghouse.binds` | Key bindings |
-| `slaghouse.postfx` and the option keys | Post FX, volume, screen shake, difficulty, mute and the other options |
+| `slaghouse.postfx` and the option keys | Post FX, volume, screen shake, difficulty, mute, gore and the other options |
 
 ## Pipelines
 
