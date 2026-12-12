@@ -17,6 +17,7 @@
 //   - every enemy bullet's fields reset by spawnEBullet (#203), and every OVERTIME boss in ARENAS 06-10 (#179)
 //   - full VB.campaign(1500) runs (vibe.js), which must win with every wave enemy killed and no survivors; each line
 //     counts the bot's blind spots and passed-over medkits (#201)
+//   - the campaign bot against a crate stack its rail can't clear: it marks the spot blind and moves (#218)
 // Any page error or console error fails the run too. Exits 1 and names each failure.
 //   npm ci --prefix dev/playtest        (once: installs playwright-core, no browser download)
 //   node dev/playtest/run.mjs           (all checks, then eight Normal campaigns; seven must win)
@@ -998,6 +999,40 @@ try {
       let c;
       for (let i = 0; i < 3600 && g.enemiesLeft && g.state === 'play'; i++) { c = drive(g); g.hp = Math.min(g.hp, 50); T.run(17); }
       if (creeper.alive || mimic.alive || g.enemiesLeft) fails.push(`at 50 HP Blackout stalled with ${creeper.hp} creeper HP and ${mimic.hp} mimic HP (passed over ${c?.passedHeals} pickups)`);
+      return [...fails, ...T.errs];
+    });
+  });
+  await check('a campaign bot whose rail shots only break crates leaves the spot, then hurts the foe (#218)', async ctx => {
+    const page = await open(ctx, ['campaign-bot']);
+    return page.evaluate(() => {
+      T.seed(91);
+      RUNMODE = 'campaign'; T.boot(); T.run(300);
+      const g = T.g(), fails = [];
+      g.time.removeAllEvents(); g.wave = 1; g.enemiesLeft = 1;
+      for (const k of g.pickups) k.taken = true;
+      // A grunt in the one-tile gap between the centre block and a stack of loose crates ten deep and four high. The rail
+      // punches through three tiles a shot, so every line to the grunt starts out as cover the rail can't clear.
+      for (let ty = 21; ty <= 24; ty++) for (let tx = 58; tx <= 67; tx++) g.grid[ty][tx] = 'x';
+      g.breakDirty = true; g.rebuildNav();
+      const rail = weaponSlot('rail');
+      if (!g.weaponSlots.includes(rail)) g.weaponSlots.push(rail);
+      g.locked.delete(rail);
+      const foe = g.spawnEnemy('grunt', 57, 24), hp0 = foe.hp;
+      g.standStill = () => {}; foe.def = Object.assign(Object.create(foe.def), { update: 'standStill' });   // it neither moves nor shoots
+      T.run(1200); T.tp(68, 24); T.run(100);
+      if (!foe.alive || g.los(g.player.x, g.player.y - 2, foe.body.center.x, foe.body.center.y)) fails.push('fixture: the grunt is not behind the stack');
+      const drive = campaignBot(), secs = i => (i * 17 / 1000).toFixed(1);
+      let c, marked = null, left = null, hurt = null;
+      for (let i = 0; i < 1200 && hurt === null; i++) {
+        c = drive(g); T.run(17);
+        if (!marked && c.blindSpots) marked = { x: g.player.x, y: g.player.y, at: secs(i) };
+        if (marked && left === null && Math.hypot(g.player.x - marked.x, g.player.y - marked.y) > 40) left = secs(i);
+        if (foe.hp < hp0 || !foe.alive) hurt = secs(i);
+        if (hurt !== null && left === null) fails.push(`the bot hurt the grunt at ${hurt} s by firing into the stack from one spot, with ${c.blindSpots} blind spots marked`);
+      }
+      if (!marked) fails.push(`the bot never marked its spot blind while its rail shots only broke crates (at ${c.x},${c.y}, ${g.weaponSlots.includes(rail) ? 'rail' : 'no rail'})`);
+      else if (left === null || left > 6) fails.push(`the bot marked its spot blind at ${marked.at} s and ${left === null ? 'never left it' : `left it at ${left} s`}, want within 6 s`);
+      if (hurt === null) fails.push(`the grunt took no damage in 20 s (bot at ${c.x},${c.y}, ${c.blindSpots} blind spots)`);
       return [...fails, ...T.errs];
     });
   });
