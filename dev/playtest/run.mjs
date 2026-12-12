@@ -19,6 +19,7 @@
 //     show, and the layer draws no Math.random
 //   - the wreckage rules (wreck.js): more chunks off a burst body, harder tile damage and a longer reach to drums
 //     from a blast, and a fast chunk that hurts a foe once
+//   - the ruin rules (ruin.js): fire burns a crate through, a drum leaves fire, a big blast brings ceiling down
 //   - every arena's nav graph, with the player's long drops and wall climbs: each standing cell reaches the start
 //     and gets back (#125); no blast strands a deck (#188); a Gunship can cross every arena at its height (#200)
 //   - the campaign checkpoint checks (checkpoint.js): save at the Furnace lift, reload and Continue, die and retry
@@ -136,7 +137,7 @@ const browser = await chromium.launch({
   ...(process.env.PLAYTEST_CHROME ? { executablePath: process.env.PLAYTEST_CHROME } : { channel: 'chrome' }),
   args: ['--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
 });
-const scripts = Object.fromEntries(await Promise.all(['harness', 'campaign-bot', 'vibe', 'twotab', 'daily', 'kinds', 'props', 'checkpoint', 'lab', 'lab-sweep', 'modes', 'tactics', 'pol', 'gore', 'wreck'].map(async f => [f, await readFile(join(here, f + '.js'), 'utf8')])));
+const scripts = Object.fromEntries(await Promise.all(['harness', 'campaign-bot', 'vibe', 'twotab', 'daily', 'kinds', 'props', 'checkpoint', 'lab', 'lab-sweep', 'modes', 'tactics', 'pol', 'gore', 'wreck', 'ruin'].map(async f => [f, await readFile(join(here, f + '.js'), 'utf8')])));
 const failures = [];
 const t0 = Date.now(), secs = () => ((Date.now() - t0) / 1000).toFixed(0) + 's';
 const lost = [];                                                     // campaigns that lost or stalled, allowed by --min-wins
@@ -892,6 +893,10 @@ try {
   await check('a burst body throws more chunks, a blast hits tiles harder and reaches drums further, and a fast chunk hurts a foe once', async ctx => {
     const page = await open(ctx, ['wreck']);
     return (await page.evaluate(() => WK.check())).fails;
+  });
+  await check('the ruin rules: fire burns a crate through and leaves fire where it stood, a drum leaves its fuel burning, and a big blast of yours under solid ceiling drops blocks', async ctx => {
+    const page = await open(ctx, ['ruin']);
+    return (await page.evaluate(() => RU.check())).fails;
   });
   await check('flying bosses close in over the Wrecking Yard ball without being hit, and the ball alone breaks no Overseer node', async ctx => {
     const page = await open(ctx, []);
