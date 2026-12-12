@@ -30,7 +30,7 @@ const TUNE = {
   // leads by, per difficulty. Barks are ms: the gap between any two, each foe's own gap, and how long one shows.
   AI: { lead: [0.5, 0.85, 1], barkGap: 650, barkEach: 3500, barkMs: 1150, flankCost: 1.2, closeIdeal: 235, farIdeal: 145,
         suppress: 0.3, suppressCd: 6000, sidestep: 0.55, searchLead: 0.7, kegReach: 50, kegCd: 7000, downR: 260, scoot: 0.55,
-        droneJink: 1.3, rocketHop: 0.4 },
+        droneJink: 1.3, rocketHop: 0.4, drumSense: [0.35, 0.7, 0.9], drumPad: 16, volleyGap: 260, volleyR: 320, pressHp: 35, pressK: 0.72 },
   HEAVY_STOMP: 15,
   ARC:  { cooldown: 50, damage: 4, range: 170, chain: 2, chainRange: 70, chainFactor: 0.6 },
   RAIL: { cooldown: 1500, damage: 100, range: 900, knock: 160 },

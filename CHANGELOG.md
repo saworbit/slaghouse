@@ -7,6 +7,16 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Added
 
+- **Foes mind the scenery.** A humanoid within 80 px of a drum that's alight runs clear of the blast and calls
+  DRUM! (35 / 70 / 90% of them notice on Easy / Normal / Brutal), so a second shot that sets the drum off at once is
+  the sure kill. No gunman picks a spot beside a drum or on burning ground. A squad's enforcers take turns: two
+  within 320 px start lining up at least 260 ms apart, so their bursts roll instead of landing as one. On Normal and
+  Brutal, with you at 35 HP or less, gunmen pick spots at 72% of their usual range and call PUSH IN!
+  `dev/playtest/tactics.js` checks all four.
+- **More to see in a fight**, all of it cosmetic. A foe glints as it starts a wind-up, a lunge, leap, dash or charge
+  leaves afterimages, a big foe lands in a ring of dust, an enemy bullet that just misses you leaves a streak where
+  it passed, and the lens bulges when you take a hit (with post FX on). None of it draws a seeded random number:
+  the eight Normal campaign seeds play out line for line as before with it in.
 - A static check that every AAC clip in `sfx_bank_aac.js` and `music_bank_aac.js` carries the MP4 edit list that skips
   AAC's encoder priming, so a one-shot starts on time where Ogg Opus won't decode. It also checks that the priming
   (1024 samples, 21 ms) is shorter than each looping track's 100 ms pad, so a decoder that ignored the edit list still

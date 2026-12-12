@@ -6,6 +6,8 @@
 //   - drones take hover spots apart from each other, each with a line of sight to you;
 //   - an enforcer lights the drum by your feet, a hard-hit one ducks into cover while a squadmate covers it,
 //     and two that lose you split up: one checks where you went, the other watches the spot;
+//   - an enforcer beside a drum that's alight runs clear of the blast and lives, two enforcers that could both
+//     fire take turns, and a squad picks spots nearer you when you're hurt and none beside a drum;
 //   - barks show over their heads.
 // It returns { fails, notes }: fails names each behaviour that didn't happen, notes says how each one went.
 window.AT = (() => {
@@ -146,11 +148,58 @@ window.AT = (() => {
     notes.push(`squad barks ${[...new Set([...seen, ...heard])].join(', ') || 'none'}`);
   };
 
+  AT.drumSense = (fails, notes) => {                                     // an enforcer beside the drum on the block, you far off; the drum starts to burn
+    const g = fresh(), seen = barks(g), sense = TUNE.AI.drumSense;
+    stand(g, 8, 24);
+    const k = g.barrelList.find(o => o.active && Math.abs(o.x - (45 * 16 + 8)) < 4);
+    if (!k) { fails.push('no drum at 45,20 in ARENA 01'); return; }
+    const e = g.spawnEnemy('enforcer', 47, 20); T.run(300);
+    const d0 = Math.abs(e.x - k.x);
+    TUNE.AI.drumSense = [1, 1, 1];                                       // every one notices, so the check doesn't turn on a roll
+    try { g.igniteBarrel(k); T.run(2000); } finally { TUNE.AI.drumSense = sense; }
+    if (k.active) fails.push('test setup: the burning drum never went off');
+    if (!seen.includes('DRUM!')) fails.push('an enforcer beside a burning drum never called it');
+    if (!e.alive) fails.push(`an enforcer ${Math.round(d0)} px from a burning drum didn't get clear of the blast`);
+    notes.push(`enforcer by the burning drum ${e.alive ? 'ran ' + Math.round(Math.abs(e.x - k.x) - d0) + ' px clear and lived' : 'died'}`);
+  };
+
+  AT.volley = (fails, notes) => {                                        // two enforcers, both free to fire at the same instant
+    const g = fresh();
+    g.kegT = 1e12;
+    stand(g, 60, 24);
+    const a = g.spawnEnemy('enforcer', 66, 24), b = g.spawnEnemy('enforcer', 68, 24); T.run(50);
+    alert(g, a); alert(g, b); T.run(400);
+    for (let i = 0; i < 90 && !(a.ai === 'engage' && b.ai === 'engage' && a.sees && b.sees && a.body.blocked.down && b.body.blocked.down && !a.navAir && !b.navAir); i++) { a.fireCd = b.fireCd = 9; a.repickT = b.repickT = 9; T.run(17); }
+    a.fireCd = b.fireCd = 0; a.repickT = b.repickT = 9; a.suppCd = b.suppCd = 1e12; a.dodgeCd = b.dodgeCd = 9;
+    let ta = 0, tb = 0;
+    for (let i = 0; i < 120 && !(ta && tb); i++) { T.run(17); if (!ta && a.ai === 'aim') ta = g.time.now; if (!tb && b.ai === 'aim') tb = g.time.now; }
+    if (!ta || !tb) fails.push(`two enforcers free to fire didn't both line up within 2 s (${a.ai}, ${b.ai})`);
+    else if (Math.abs(ta - tb) < TUNE.AI.volleyGap - 40) fails.push(`two enforcers lined up ${Math.round(Math.abs(ta - tb))} ms apart, under the ${TUNE.AI.volleyGap} ms beat`);
+    else notes.push(`two enforcers lined up ${Math.round(Math.abs(ta - tb))} ms apart`);
+  };
+
+  AT.spots = (fails, notes) => {                                         // where a gunman chooses to stand
+    const g = fresh(), seen = barks(g);
+    stand(g, 60, 24);
+    const e = g.spawnEnemy('enforcer', 72, 24); T.run(50); alert(g, e);
+    const far = () => { if (!g.pickPosition(e, 'attack')) return NaN; const n = NAV.nodes[e.goalNode]; return Math.abs(n.x * 16 + 8 - g.player.body.center.x); };
+    const d1 = far(); g.hp = TUNE.AI.pressHp - 5; const d2 = far(); g.hp = TUNE.PLAYER_HP;
+    if (!(d2 < d1 - 8)) fails.push(`with you hurt an enforcer's spot is ${Math.round(d2)} px off, no nearer than ${Math.round(d1)} px with you well`);
+    if (!seen.includes('PUSH IN!')) fails.push('an enforcer closing in on you hurt never called it');
+    const n = NAV.nodes[e.goalNode], k = g.barrelList.find(o => !o.active) || g.barrelList[0];   // a drum set down on the spot it just chose
+    g.hp = TUNE.AI.pressHp - 5;
+    k.enableBody(true, n.x * 16 + 8, (n.y + 1) * 16 - 7, true, true); k.burning = false; k.fuse = 0; k.hp = TUNE.BARREL.hp;
+    const ok = g.pickPosition(e, 'attack'), m = NAV.nodes[e.goalNode];
+    g.hp = TUNE.PLAYER_HP; k.disableBody(true, true);
+    if (!ok || (m.x === n.x && m.y === n.y)) fails.push('an enforcer still chose the spot with a drum standing on it');
+    notes.push(`enforcer's spot ${Math.round(d1)} px off with you well, ${Math.round(d2)} px hurt`);
+  };
+
   AT.check = () => {
     const fails = [], notes = [];
     T.seed(7);                                                             // the same fights every run, sound muted
     RUNMODE = 'overtime'; T.boot(); T.run(300);
-    for (const name of ['prediction', 'climb', 'climbers', 'standoff', 'drones', 'drum', 'squad']) {
+    for (const name of ['prediction', 'climb', 'climbers', 'standoff', 'drones', 'drum', 'squad', 'drumSense', 'volley', 'spots']) {
       try { AT[name](fails, notes); } catch (err) { fails.push(`${name} threw: ${String(err && err.stack || err).split('\n').slice(0, 2).join(' | ')}`); }
     }
     if (!shown) fails.push('no bark was ever shown');

@@ -279,7 +279,10 @@ star gives +5% damage with that gun. Three stars make the gun gold. The weapon w
 - Fast kills chain into DOUBLE KILL, TRIPLE and up to MASSACRE.
 - Foes fight as squads. They aim where you are going, so change direction to make them miss. Grunts climb to your
   deck, and gunmen cover each other. Short calls over their heads, for example FLANKING! or COVER ME!, show what
-  they do. On Normal and Brutal they shoot drums near you. When a drum starts to burn, move away.
+  they do. On Normal and Brutal they shoot drums near you. When a drum starts to burn, move away. Humanoids do the
+  same: most of them run clear of a burning drum, so shoot it again to set it off at once. A squad's enforcers take
+  turns to fire. On Normal and Brutal the gunmen close in when your health is 35 or less.
+- A foe glints as it winds up a strike. A bullet that just misses you leaves a streak.
 - When five or fewer foes are left, arrows at the screen edge point to them. The last foes come to find you.
 - From wave 2, some foes warp in as **elites**: armored, shielded, volatile or regenerating. A coloured diamond marks
   an elite. Elites drop health when they die.

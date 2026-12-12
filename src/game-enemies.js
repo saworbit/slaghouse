@@ -4250,6 +4250,9 @@ Object.assign(GameScene.prototype, {
           if (k) { this.kegT = now + TUNE.AI.kegCd; e.keg = k; this.aimStart(e, now, T.aimMs); e.aimA = Math.atan2(k.y - 1 - (e.y - 2), k.x - e.x); this.bark(e, 'BARREL!'); Sfx.laser(); return 'hold'; }
         }
         if (c.canSee && c.onGround && !e.navAir && e.fireCd <= 0 && c.dist < 300) {
+          const lead = this.volleyBy;                            // a squadmate has just started lining up: wait a beat, so the bursts roll instead of landing as one
+          if (!e.snapAim && lead && lead !== e && lead.alive && now >= this.volleyT && now - this.volleyT < TUNE.AI.volleyGap && Math.hypot(lead.x - e.x, lead.y - e.y) < TUNE.AI.volleyR) { e.fireCd = 0.08; return 'path'; }
+          this.volleyBy = e; this.volleyT = now;
           this.aimStart(e, now, T.aimMs); e.aimA = this.leadAngle(e); Sfx.laser(); return 'hold';
         }
         return 'path';
