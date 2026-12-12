@@ -10,7 +10,7 @@
 //     Swapper, Strider and Warhorn below it find a spot that sees you (#204), drones spread out with a line of sight,
 //     an enforcer lights the drum by your feet, ducks under fire while a squadmate covers, and searchers split up; an
 //     enforcer gets clear of a burning drum, enforcers fire in turn, gunmen close in when you're hurt and keep off
-//     drums, a grunt hops burning ground, a rocketeer holds its shot off a squadmate and an enforcer fires on the
+//     drums, a grunt hops burning ground and one on a nav route goes round it (#229), a rocketeer holds its shot off a squadmate and an enforcer fires on the
 //     corner you ducked round
 //   - every arena's nav graph, with the player's long drops and wall climbs: each standing cell reaches the start
 //     and gets back (#125); no blast strands a deck (#188); a Gunship can cross every arena at its height (#200)

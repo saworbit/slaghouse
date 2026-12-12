@@ -4173,10 +4173,11 @@ class GameScene extends Phaser.Scene {
     const A = NAV.nodes[me], B = NAV.nodes[you];
     if (A.y === B.y && this.walkSpan(A.x, B.x, A.y)) { e.path = null; return; }   // the same floor with nothing between: charge
     const claim = this.navClaim, mine = new Set(e.path ? e.path.map(st => st.to) : []), F = TUNE.AI.flankCost;
+    const hot = this.fireCells(e), FC = TUNE.AI.fireCost;
     let flanked = false;
-    const res = navDijkstra(me, you, 160, (u, ed) => {
+    const res = navDijkstra(me, you, 160 + (hot ? hot.size * FC : 0), (u, ed) => {
       const c = claim ? (claim.get(ed.to) || 0) - (mine.has(ed.to) ? 1 : 0) : 0;
-      return ed.cost + (c > 0 ? c * F : 0);
+      return ed.cost + (c > 0 ? c * F : 0) + (hot && hot.has(ed.to) ? FC : 0);
     });
     let goal = you;
     if (!isFinite(res.dist[you])) {                                      // out of reach: wait at the reachable cell nearest you
@@ -4293,6 +4294,21 @@ class GameScene extends Phaser.Scene {
     }
     return null;
   }
+  // The nav cells under burning ground, for a foe that minds fire (not one alight, slagproof or molten); null when
+  // there are none. Every route search prices a step onto one at TUNE.AI.fireCost, so a foe on a nav route goes
+  // round a patch when there is another way and still goes through when there isn't (#229). No random draw, and
+  // with no fire burning the searches run exactly as before.
+  fireCells(e) {
+    const D = e.def; if (e.burnT > 0 || D.slagproof || D.molten) return null;
+    let hot = null;
+    for (const P of this.puddles) {
+      if (!P.fire) continue;
+      const ty = Math.round(P.y / TS) - 1;
+      for (let tx = Math.floor((P.x - P.w / 2) / TS); tx <= Math.floor((P.x + P.w / 2) / TS); tx++) { const id = NAV.id(tx, ty); if (id >= 0) (hot ||= new Set()).add(id); }
+    }
+    return hot;
+  }
+  fireEdge(hot) { const FC = TUNE.AI.fireCost; return hot ? (u, ed) => ed.cost + (hot.has(ed.to) ? FC : 0) : undefined; }
   mateNear(e, x, y, r) {                                                // another foe (no gnats, no boss) within r of a point
     for (const o of this.enemies.getChildren()) if (o !== e && o.alive && !o.under && !o.def.tiny && o !== this.boss && Math.hypot(o.body.center.x - x, o.body.center.y - y) < r) return o;
     return null;
@@ -4339,7 +4355,7 @@ class GameScene extends Phaser.Scene {
   // close with cover a step away against a long-range one. 'watch' covers the spot it last saw you from a distance.
   pickPosition(e, mode) {
     const start = navAt(e.body.center.x, e.body.bottom); if (start < 0) return false;
-    const snipe = mode === 'snipe', watch = mode === 'watch', res = navDijkstra(start, -1, snipe ? 60 : 36), tx = e.lkx, ty = e.lky;
+    const snipe = mode === 'snipe', watch = mode === 'watch', res = navDijkstra(start, -1, snipe ? 60 : 36, this.fireEdge(this.fireCells(e))), tx = e.lkx, ty = e.lky;
     const th = this.threat || 'mid', ideal = th === 'close' ? TUNE.AI.closeIdeal : th === 'far' ? TUNE.AI.farIdeal : 165, near = th === 'close' ? 150 : 80;
     const gap = th === 'blast' ? 6 : 4, crowd = th === 'blast' ? 110 : 70, here = NAV.nodes[start];
     const press = mode === 'attack' && this.runDiff > 0 && this.state === 'play' && this.hp <= TUNE.AI.pressHp ? TUNE.AI.pressK : 1;   // you're hurt: on Normal and Brutal they close in
@@ -4380,7 +4396,8 @@ class GameScene extends Phaser.Scene {
   pathTo(e, goal, maxCost) {
     if (goal < 0) return false;
     const start = navAt(e.body.center.x, e.body.bottom); if (start < 0) return false;
-    const res = navDijkstra(start, goal, maxCost);
+    const hot = this.fireCells(e);
+    const res = navDijkstra(start, goal, maxCost + (hot ? hot.size * TUNE.AI.fireCost : 0), this.fireEdge(hot));   // the fire's price doesn't shorten its reach
     if (!isFinite(res.dist[goal])) {                                     // out of planning range: head for the reachable cell nearest the goal
       const G = NAV.nodes[goal], S = NAV.nodes[start], far = n => Math.abs(n.x - G.x) + 2 * Math.abs(n.y - G.y);
       let best = -1, bd = far(S) - 4;
