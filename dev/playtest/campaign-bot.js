@@ -5,6 +5,7 @@ window.campaignBot = () => {
   const xOf = node => (node.x + 0.5) * TS;
   const feetOf = node => (node.y + 1) * TS;
   let player, graph, walk, plan, action, timeout, failedEdges, focus, progress, lastHp, aim, motion, detour, anchor, blind, healTry, passed;
+  let drops = [], wyrms = [];                                        // this frame's falling slag and surfaced Wyrms, for hazardAt
   let blindSpots = 0, passedHeals = 0;                               // over the whole run, for the summary line (#201)
   const input = (g, key, held, press = false) => {
     g.keys[key].isDown = held;
@@ -18,9 +19,16 @@ window.campaignBot = () => {
 
   // Ground that hurts to stand on, with the same tests the scene uses plus a little margin: fire and slag puddles,
   // acid, a foe's gas, a cooking propane prop's jet, a tipped ladle's slag stream, live water and live rails. feet is the bottom
-  // of the player's body.
+  // of the player's body. Two more are about to hurt: the spot a falling slag drop will land on (#215), and where the
+  // Slag Wyrm bursts out and comes down, from the moment its tell starts (#216).
   function hazardAt(g, x, feet) {
     const top = feet - 24, cy = feet - 12;
+    for (const d of drops) if (Math.abs(x - d.x) < 13 && Math.abs(feet - d.land) < 8) return true;
+    for (const e of wyrms) {
+      if (e.pattern === 'skim') {                                       // low across the floor it burst from, end to end
+        if (Math.abs(feet - e.floorY) < 40 && x > Math.min(e.ex, e.lx) - 34 && x < Math.max(e.ex, e.lx) + 34) return true;
+      } else if (Math.abs(x - (e.ai === 'tell' ? e.ex : e.hx)) < 46 && feet < e.floorY + 10 && feet > e.floorY - 170) return true;   // a breach: up and back down one column
+    }
     for (const P of g.puddles) if (Math.abs(x - P.x) < P.w / 2 + 9 && Math.abs(feet - P.y) < 8) return true;
     for (const A of g.acids) if (Math.abs(x - A.x) < A.w / 2 + 7 && Math.abs(feet - A.y) < 6) return true;
     for (const C of g.clouds) if (!C.mine && Math.hypot(x - C.x, cy - C.y) < C.r + 8) return true;
@@ -86,7 +94,9 @@ window.campaignBot = () => {
     return n < 0 || Number.isFinite(ensureWalk(g, start).dist[n]);
   }
 
-  function choosePosition(g, start, value) {
+  // walkK prices a step of the walk there against the spot's value. A route station is somewhere it has to get to, so
+  // the walk counts for little: priced in full, a spot beside the lift with crates in the way beat the walk round.
+  function choosePosition(g, start, value, walkK = 3) {
     if (start < 0) return;
     const b = player.body, current = NAV.nodes[start];
     ensureWalk(g, start);
@@ -96,7 +106,7 @@ window.campaignBot = () => {
       const distance = Math.hypot(x - b.center.x, feet - b.bottom);
       const unreachable = !Number.isFinite(walkCost);
       if (unreachable && feet < b.bottom - 230) continue;
-      const candidate = value(x, feet - 14) + (unreachable ? 115 + distance * 0.34 : walkCost * 3) + (i === start ? -9 : 0);
+      const candidate = value(x, feet - 14) + (unreachable ? 115 + distance * 0.34 : walkCost * walkK) + (i === start ? -9 : 0);
       if (candidate < score) { best = i; score = candidate; }
     }
     const target = NAV.nodes[best];
@@ -216,15 +226,25 @@ window.campaignBot = () => {
 
   return g => {
     const b = g.player.body, now = g.time.now;
-    if (player !== g.player || graph !== NAV) {
-      player = g.player; graph = NAV; walk = plan = action = focus = motion = detour = anchor = healTry = null; timeout = 0; failedEdges = new Map(); progress = now; blind = []; passed = new Map();
+    if (player !== g.player) {                                         // a new run or act: start over
+      player = g.player; graph = null; focus = motion = anchor = healTry = null; progress = now; blind = []; passed = new Map();
     }
+    // A rebuilt graph (a tile broke) renumbers the nodes, so drop what is planned on it. What the bot has learned stays:
+    // its foe, how long since it hurt it, the blind spots and the passed-over pickups. Forgetting those on every broken
+    // crate meant a shot that only broke crates always looked like progress (#218).
+    if (graph !== NAV) { graph = NAV; walk = plan = action = detour = null; timeout = 0; failedEdges = new Map(); }
     if (g.perkOffer) {
       const choice = priority.find(id => g.perkOffer.includes(id)) || g.perkOffer[0];
       const hud = game.scene.getScene('Hud');
       hud.onPerkKey({ keyCode: 49 + g.perkOffer.indexOf(choice) });
     }
     const px = b.center.x, py = b.center.y, ground = grounded(b), start = nearestNode(b);
+    drops = []; wyrms = [];
+    for (const d of g.slags.getChildren()) if (d.active && d.body.velocity.y > 0) { const land = g.floorBelow(d.x, d.y, 420); if (land !== null) drops.push({ x: d.x, land }); }
+    for (const e of g.enemies.getChildren()) if (e.alive && e.kind === 'wyrm' && e.ai !== 'under') wyrms.push(e);
+    // under a ceiling, a deck or a grating, which all stop a drop
+    const roofed = (x, feet) => { for (let y = feet - 30; y > 2 * TS; y -= TS) if (g.standAt(x, y)) return true; return false; };
+    const raining = g.mod === 'slag' && g.rainOn;
     const visible = (x, y) => g.los(px, py - 2, x, y);
     const foes = g.enemies.getChildren().filter(e => e.alive && !e.under && e.body.enable);
     const near = e => Math.hypot(e.x - px, e.y - py) + (reachable(g, start, e) ? 0 : 1e4);   // a foe stranded on a cut-off deck comes last
@@ -269,14 +289,17 @@ window.campaignBot = () => {
     }
     const blindAt = (x, feet) => blind.some(s => s.foe === foe && Math.hypot(s.x - x, s.feet - feet) < 40);
     let gx = px, gy = b.bottom, direct = false;
-    const out = ground && hazardAt(g, px, b.bottom) ? safeGround(g, b) : null;
+    const hot = ground && hazardAt(g, px, b.bottom), out = hot ? safeGround(g, b) : null;
+    // Burning ground with nowhere safe beside it (a short deck, or the Wyrm skimming the whole floor): plan a way off
+    // now rather than walk on at the foe through it.
+    if (hot && out === null && !action && (!plan || hazardAt(g, plan.x, plan.feet))) { plan = null; timeout = 0; }
     if (objective && Math.abs(py - (objective.y - 12)) < 8 && visible(objective.x, objective.y - 12)) {
       gx = objective.x; direct = true;
     } else if (out !== null) {                                         // standing in fire, acid, gas or a jet: step out first
       gx = out; direct = true;
     } else if (heal && Math.abs(heal.y - py) < 16 && visible(heal.x, heal.y) && (!foe || Math.abs(heal.x - px) < 200)) {
       gx = heal.x; direct = true;
-    } else if (foe && target && !objective && (!heal || foe === g.boss) && (!stall || foe === g.boss) && Math.abs(foe.y - py) < 55 && !g.tide) {
+    } else if (foe && target && !hot && !objective && (!heal || foe === g.boss) && (!stall || foe === g.boss) && Math.abs(foe.y - py) < 55 && !g.tide) {
       const dx = foe.x - px, dist = Math.abs(dx), side = Math.sign(dx) || 1;
       const space = g.canExecute(foe) ? 15 : (foe === g.boss ? 185 : 130);
       gx = px + side * (dist - space);
@@ -287,9 +310,16 @@ window.campaignBot = () => {
       const goal = objective || heal;
       const targetX = foe?.body.center.x, targetY = foe?.body.center.y, stranded = foe && foe !== buried && foe !== g.boss && !reachable(g, start, foe);
       plan = choosePosition(g, start, (x, y) => {
-        const hazard = (y + 14 > tide ? 140 : 0) + (hazardAt(g, x, y + 14) ? 160 : 0) + (!goal && blindAt(x, y + 14) ? 400 : 0);
+        const hazard = (y + 14 > tide ? 140 : 0) + (hazardAt(g, x, y + 14) ? 160 : 0) + (!goal && blindAt(x, y + 14) ? 400 : 0) +
+          (raining && !roofed(x, y + 14) ? 40 : 0);                       // Slag Rain: fight from under cover while a shower falls (#215)
         if (goal) return Math.abs(x - goal.x) * 1.8 + Math.abs(y - (objective ? goal.y - 14 : goal.y)) * 3 + hazard;
         if (!foe) return Math.abs(x - px) + Math.abs(y - py) + hazard;
+        // A buried Wyrm comes up under you wherever you stand. Its skim needs floor 170 px to one side at your height,
+        // so wait on a deck too short for that: then it can only breach, which a step aside dodges (#216).
+        if (foe === buried && foe.kind === 'wyrm') {
+          const side = x + (x > LW / 2 ? -170 : 170), skim = side > 56 && side < LW - 56 && g.standAt(side, y + 16);
+          return (skim ? 120 : 0) + Math.abs(x - px) * 0.3 + hazard;
+        }
         if (foe === buried) return Math.abs(x - (foe.ux ?? px)) * 0.16 + (LH - y) * 2 + hazard;
         const eye = y + 14 - b.halfHeight - 2;                          // where visible() looks from with the body standing there (#201)
         if (stranded) return (g.los(x, eye, targetX, targetY) ? 0 : 400) + Math.max(0, Math.hypot(x - targetX, y - targetY) - 560) * 0.5 + hazard;   // out of reach: anywhere that sees it will do
@@ -297,7 +327,7 @@ window.campaignBot = () => {
         const sight = g.los(x, eye, targetX, targetY);
         const softCover = rail && g.losHard(x, eye, targetX, targetY);
         return (sight ? 0 : softCover ? 55 : 300) + Math.abs(dist - (foe === g.boss ? 200 : 135)) + hazard;
-      });
+      }, objective ? 0.3 : 3);
       timeout = now + 420;
     }
     if (!direct && plan) { gx = plan.x; gy = plan.feet; }
@@ -336,6 +366,15 @@ window.campaignBot = () => {
         if (away && !g.solidAt(px + away * 26, py)) dir = away;
         else if (ground && incoming) { jump = press = true; dash = false; }
       }
+    }
+    // Don't walk into ground that burns: stepping out of a puddle and then following the route straight back in took
+    // a fire tick each lap (#215). Wait at its edge; puddles and landing spots pass in a few seconds. A wait that
+    // drags on ends when the detour above expires and the plan is rebuilt.
+    if (ground && !hot && dir && !dash && !action && hazardAt(g, px + dir * 18, b.bottom) && g.standAt(px + dir * 18, b.bottom + 3)) dir = 0;
+    // the Wyrm skimming along this floor: hop over the head as it gets here
+    for (const e of wyrms) if (ground && e.ai === 'leap' && e.pattern === 'skim' && Math.abs(b.bottom - e.floorY) < 40) {
+      const gap = (px - e.hx) * Math.sign(e.vx);
+      if (gap > 0 && gap < 110) { jump = press = true; drop = false; }
     }
     input(g, 'A', dir < 0); input(g, 'D', dir > 0); input(g, 'S', !!drop);
     input(g, 'SPACE', !!jump, press); input(g, 'SHIFT', false, dash);
