@@ -130,7 +130,10 @@ const LAB_PANEL = (() => {
   function close(shouldResume = true) {
     if (!dialog.open) return;
     dialog.close();
-    if (shouldResume && resumeGame?.sys.isPaused()) {
+    // `paused`, not sys.isPaused(): Phaser queues scene.pause() until the next step, so a close in the same frame as
+    // the open saw a running scene, skipped the resume and left the room paused with no menu (#228). The resume
+    // queues behind the pause.
+    if (shouldResume && resumeGame?.paused) {
       resumeGame.scene.resume(); BUS.emit('pause', false);
     }
     resumeGame = null;
