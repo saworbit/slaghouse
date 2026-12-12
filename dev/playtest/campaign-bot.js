@@ -245,13 +245,15 @@ window.campaignBot = () => {
     // under a ceiling, a deck or a grating, which all stop a drop
     const roofed = (x, feet) => { for (let y = feet - 30; y > 2 * TS; y -= TS) if (g.standAt(x, y)) return true; return false; };
     const raining = g.mod === 'slag' && g.rainOn;
-    const visible = (x, y) => g.los(px, py - 2, x, y);
+    // Sight runs from the shoulder, where shots start (the sprite's y less 2), not from the body's middle. Those are
+    // 2 px apart, and from the edge of a deck that was enough for the check to clear a ledge corner the shot hit (#239).
+    const sy = g.player.y - 2, visible = (x, y) => g.los(px, sy, x, y);
     const foes = g.enemies.getChildren().filter(e => e.alive && !e.under && e.body.enable);
     const near = e => Math.hypot(e.x - px, e.y - py) + (reachable(g, start, e) ? 0 : 1e4);   // a foe stranded on a cut-off deck comes last
     const nearest = foes.reduce((best, e) => !best || near(e) < near(best) ? e : best, null);
     const rail = g.weaponSlots.includes(weaponSlot('rail'));
     const targets = foes.filter(e => visible(e.body.center.x, e.body.center.y) ||
-      (rail && Math.hypot(e.x - px, e.y - py) < 420 && g.losHard(px, py - 2, e.body.center.x, e.body.center.y)));
+      (rail && Math.hypot(e.x - px, e.y - py) < 420 && g.losHard(px, sy, e.body.center.x, e.body.center.y)));
     const target = targets.reduce((best, e) => {
       const rank = o => Math.hypot(o.x - px, o.y - py) + (o.summoned ? 100 : 0) - (g.canExecute(o) ? 20 : 0) + (reachable(g, start, o) ? 0 : 600);
       return !best || rank(e) < rank(best) ? e : best;
@@ -279,10 +281,12 @@ window.campaignBot = () => {
     // another. Spots are scored from the line the body fires along (#201), so this is a backstop for a foe that has
     // moved behind cover. A railgun shot through cover that does no harm counts as no shot: a stack of crates deeper
     // than the rail punches through looks like soft cover from the spot, and the bot would fire into it for the rest of
-    // the run (#186). A buried foe is never in sight, so waiting for it to surface marks nothing.
+    // the run (#186). A buried foe is never in sight, so waiting for it to surface marks nothing. A clear shot that has
+    // done no harm for 6 s counts as no shot too: los() samples the line more coarsely than a shot travels it, so a
+    // ledge corner can stop every shot from a spot the check calls clear (#239).
     blind = blind.filter(s => s.until > now && s.foe.alive);
     const clearShot = target && visible(target.body.center.x, target.body.center.y);
-    if (stall && foe && foe !== buried && !clearShot && !objective && ground && plan && Math.hypot(plan.x - px, plan.feet - b.bottom) < 20 &&
+    if (stall && foe && foe !== buried && (!clearShot || now - progress > 6000) && !objective && ground && plan && Math.hypot(plan.x - px, plan.feet - b.bottom) < 20 &&
         !blind.some(s => s.foe === foe && Math.hypot(s.x - px, s.feet - b.bottom) < 40)) {
       blind.push({ foe, x: px, feet: b.bottom, until: now + 20000 }); blindSpots++;
       plan = null; timeout = 0; progress = now;
@@ -321,7 +325,7 @@ window.campaignBot = () => {
           return (skim ? 120 : 0) + Math.abs(x - px) * 0.3 + hazard;
         }
         if (foe === buried) return Math.abs(x - (foe.ux ?? px)) * 0.16 + (LH - y) * 2 + hazard;
-        const eye = y + 14 - b.halfHeight - 2;                          // where visible() looks from with the body standing there (#201)
+        const eye = y + 14 + sy - b.bottom;                              // where visible() looks from with the body standing there (#201)
         if (stranded) return (g.los(x, eye, targetX, targetY) ? 0 : 400) + Math.max(0, Math.hypot(x - targetX, y - targetY) - 560) * 0.5 + hazard;   // out of reach: anywhere that sees it will do
         const dist = Math.hypot(x - targetX, y - targetY);
         const sight = g.los(x, eye, targetX, targetY);

@@ -1098,6 +1098,33 @@ try {
       return [...fails, ...T.errs];
     });
   });
+  await check('a campaign bot leaves a spot where its shots at a foe in plain sight do no harm (#239)', async ctx => {
+    const page = await open(ctx, ['campaign-bot']);
+    await page.evaluate(src => { window.bareFloor = (0, eval)(src); }, `(${bareFloor})`);
+    return page.evaluate(() => {
+      const g = bareFloor(false), fails = [];
+      const foe = g.spawnEnemy('grunt', 20, 24);
+      g.standStill = () => {}; foe.def = Object.assign(Object.create(foe.def), { update: 'standStill' });   // it neither moves nor shoots
+      const damageEnemy = g.damageEnemy;
+      g.damageEnemy = function (e, ...a) { return e === foe ? false : damageEnemy.call(this, e, ...a); };   // every shot at it is wasted
+      T.run(1200); T.tp(6, 24); T.run(100);
+      const drive = campaignBot();
+      let parked = null, marked = null, left = null, c;
+      for (let i = 0; i < 1200 && left === null; i++) {
+        c = drive(g); T.run(17);
+        const t = i * 17 / 1000, clear = g.los(g.player.x, g.player.y - 2, foe.body.center.x, foe.body.center.y);
+        if (!marked && c.blindSpots) marked = { t, x: c.x, clear };
+        else if (!marked && clear && c.move === 0 && c.grounded) parked ??= t;
+        if (marked && Math.abs(c.x - marked.x) > 40) left = t;
+      }
+      T.trig(false);
+      if (parked === null) fails.push('fixture: the bot never stood still with a clear line to the grunt');
+      if (!marked) fails.push(`the bot never gave up its spot in 20 s of shots that did no harm (at ${c.x},${c.y})`);
+      else if (!marked.clear) fails.push('fixture: the bot had no clear line when it gave up the spot, so this was the old rule');
+      else if (left === null) fails.push(`the bot marked its spot at ${marked.t.toFixed(1)} s and never left it`);
+      return [...fails, ...T.errs];
+    });
+  });
   for (const pattern of ['skim', 'breach']) await check(`a campaign bot takes no hit from a Slag Wyrm that ${pattern === 'skim' ? 'skims along its floor' : 'breaches under it'} (#232)`, async ctx => {
     const page = await open(ctx, ['campaign-bot']);
     await page.evaluate(src => { window.bareFloor = (0, eval)(src); }, `(${bareFloor})`);
