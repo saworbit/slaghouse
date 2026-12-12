@@ -311,17 +311,19 @@ Object.assign(GameScene.prototype, {
       if (src !== 'arc') this.fxBlood(x, y, 2, Math.atan2(iy, ix) + Math.PI, 1.2, [30, 90]);
       if (rd.sndT <= 0 && src !== 'arc') { rd.sndT = 0.06; Sfx.squish(); }
       if (rd.flashT <= 0 && src !== 'arc') { rd.flashT = 0.05; rd.parts.forEach(q => q.img.setTexture(q.tex + '_w').setTint(0xffffff)); }
+      if (src !== 'arc' && rd.char < 0.8 && this.goreSeen(x, y)) this.goreBlood(x, y, 5, Math.atan2(iy, ix), 0.7, [120, 340]);   // expansion: gore (cosmetic only)
     }
     if (rd.hp <= 0) this.gibRagdoll(rd, ix, iy, src);
   },
   gibRagdoll(rd, dx, dy, src) {
     if (rd.gone) return;
-    const D = ENEMY[rd.kind], P = rd.pts, c = P[2], n = Math.round(randi(D.gibN[0], D.gibN[1]) * 0.85), pw = src === 'blast' ? 1.5 : 1;
+    const D = ENEMY[rd.kind], P = rd.pts, c = P[2], n = Math.round(randi(D.gibN[0], D.gibN[1]) * 0.85 * TUNE.DEBRIS.gibs), pw = src === 'blast' ? 1.5 : 1;
     const list = D.gibs.filter(t => t !== 'g_shield');
     for (let i = 0; i < n; i++) {
       const q = P[i % P.length], tex = i < list.length ? list[i] : pick(list);
       const g = this.spawnGib(tex, q.x + rand(-2, 2), q.y + rand(-2, 2), (dx * rand(60, 220) + rand(-140, 140)) * pw + q.vx * 0.3, (dy * 120 - rand(150, 320)) * pw);
       if (rd.char > 0.5) g.setTint(0x7a5a48);
+      g.spent = false;
     }
     if (!rd.headless && D.head) { const hp = P[0]; this.spawnGib(D.head, hp.x, hp.y, dx * 140 + rand(-80, 80), -rand(200, 340)); }
     this.fxBlood(c.x, c.y, 30, -Math.PI / 2, Math.PI * 2, [60, 280]);
@@ -2962,8 +2964,20 @@ Object.assign(GameScene.prototype, {
     g.setVelocity(vx, vy); g.body.setAngularVelocity(rand(-900, 900));
     g.setRotation(rand(0, Math.PI * 2)).setAlpha(1);
     Object.assign(g, { ttl: shell ? rand(2.5, 3.5) : metal ? rand(3, 5) : rand(7, 10), bleed: shell || metal ? 0 : rand(0.4, 1.4), bleedT: 0,
-      shell, metal, kickT: 0, prevV: 0, stuckT: 0, canStick: !shell && !metal, hot: kind === 'slag' ? rand(1.2, 2.6) : 0 });
+      shell, metal, kickT: 0, prevV: 0, stuckT: 0, canStick: !shell && !metal, hot: kind === 'slag' ? rand(1.2, 2.6) : 0, age: 0, spent: true });   // spent: no shrapnel; only a body's own chunks are armed (killEnemy, gibRagdoll)
     return g;
+  },
+  gibShrapnel(g) {                                                     // one foe, once: the chunk is spent and drops
+    const now = this.time.now, W = TUNE.DEBRIS, v = g.body.velocity;
+    for (const e of this.enemies.getChildren()) {
+      if (!e.alive || e.under || e.def.tiny || now < (e.shrapT || 0)) continue;
+      const b = e.body; if (g.x < b.left - 4 || g.x > b.right + 4 || g.y < b.top - 4 || g.y > b.bottom + 4) continue;
+      const dir = Math.sign(b.center.x - g.x) || 1;
+      g.spent = true; g.canStick = false; e.shrapT = now + W.gap;       // it bounces off; it doesn't stick to what it hit
+      v.x = -dir * 60; v.y = Math.min(v.y, -60);                         // before the hit: a kill can recycle this very chunk
+      this.damageEnemy(e, W.shrapnel, dir, 0, 'shrapnel');
+      return;
+    }
   },
   updateGibs(dt) {
     for (const g of this.gibList) {
@@ -2985,6 +2999,8 @@ Object.assign(GameScene.prototype, {
         continue;
       }
       const sp = Math.abs(b.velocity.x) + Math.abs(b.velocity.y);
+      g.age += dt;
+      if (!g.spent && g.age > TUNE.DEBRIS.arm && g.prevV > TUNE.DEBRIS.speed) this.gibShrapnel(g);   // a chunk thrown hard enough hurts what it hits (prevV: its speed before the hit stopped it)
       if (b.blocked.down || b.touching.down) {
         b.velocity.x *= Math.pow(0.04, dt); b.angularVelocity *= Math.pow(0.002, dt);
         if (Math.abs(b.angularVelocity) < 20) b.angularVelocity = 0;
@@ -3409,7 +3425,7 @@ Object.assign(GameScene.prototype, {
     this.cfx.paint = (x, y, p, wall) => this.gorePaintDrop(x, y, p.fixed !== undefined ? p.fixed : p.cols[0], wall);   // cosmetic drops paint too (mode 2)
     this.goreBits = []; this.goreBitI = 0;
     for (let i = 0; i < 70; i++) { const g = this.add.image(-99, -99, 'g_chunk').setVisible(false).setDepth(5.9); g.on = false; this.goreBits.push(g); }   // scraps: sprites with their own little physics, no bodies
-    this.gorePools = []; this.goreDrips = []; this.goreLeaks = []; this.goreSmokes = [];
+    this.gorePools = []; this.goreDrips = []; this.goreLeaks = []; this.goreSmokes = []; this.goreEmbers = []; this.goreTrailT = 0;
     this.goreT = 0; this.goreWet = 0; this.goreWetCol = '154,20,20'; this.goreStepX = 0; this.goreCam = 0; this.goreBleedT = 0; this.goreHp = null; this.goreDead = false; this.goreLast = null;
     this.goreOil = [0x16130f, 0x221c14, 0x0c0b0a, 0x2e2418]; this.goreChar = [0x1a0f0a, 0x2a140a, 0x100a08];
     this.goreDry = new Set(['flame', 'burn', 'cryo', 'arc', 'microwave', 'heatray', 'acid', 'gas', 'net', 'stasis']);   // hits that draw no blood
@@ -3500,7 +3516,8 @@ Object.assign(GameScene.prototype, {
   },
   goreKill(e, cx, cy, dx, dy, src, rag) {                                // killEnemy, beside polKill
     if (!this.goreSeen(cx, cy)) return;
-    const D = e.def, m = this.polMat(D), b = e.body, k = clamp(Math.max(D.fw || 12, D.fh || 12) / 20, 0.5, 2.4);
+    const D = e.def, m = this.polMat(D), b = e.body;
+    const k = clamp(Math.max(D.fw || 12, D.fh || 12) / 20, 0.5, 2.4) * (1 + Math.min(this.combo, 10) * 0.08) * (src === 'rocket' ? 1.4 : 1);   // bigger foes, longer chains and blasts: more of it
     dx = dx || 0; dy = dy || 0;
     const a = dx || dy ? Math.atan2(dy, dx) : -Math.PI / 2, up = -Math.PI / 2;
     if (D.tiny) { this.goreBlood(cx, cy, 5, 0, Math.PI * 2, [30, 150], m ? this.goreOil : BLOOD_NUM); return; }
@@ -3524,6 +3541,7 @@ Object.assign(GameScene.prototype, {
     this.goreBlood(cx, cy, Math.round((rag ? 18 : 36) * k), up, Math.PI * 2, [80, 360]);
     this.goreBlood(cx, cy, Math.round(18 * k), a, 0.7, [220, 560]);     // out the far side, as far as the next wall
     this.goreBlood(cx, b.top, Math.round(10 * k), up, 0.9, [200, 470]); // and straight up
+    if (D.head && e.lastHs) this.goreBlood(cx, b.top, 22, up, 0.35, [320, 620]);   // a headshot: a jet off the neck
     this.cfx.emit(cx, cy, { n: Math.round(12 * k), speed: [10, 90], life: [0.6, 1.6], size: [4, 10], cols: [0x8a1010, 0x5a0808], alpha: [0.5, 0], g: 20, drag: 2.2, jitter: 6, cosmetic: true });   // a red haze that hangs
     this.cfx.emit(cx, cy, { n: 5, speed: [80, 280], life: [0.6, 1.2], size: [2, 1], cols: [0xe8e0d0, 0xb8b0a0], randCol: true, g: 700, drag: 0.3, mode: 1, cosmetic: true });   // bone chips
     if (!rag && !D.noGibs) bits(Math.round(5 * k), 0, e.burnT > 0 ? 0x7a5a48 : 0);
@@ -3561,6 +3579,10 @@ Object.assign(GameScene.prototype, {
       }
     }
     if (this.goreSmokes.length < 12) this.goreSmokes.push({ x, y, t: 1.1 * sm, big: sm });
+    if (plain && s > 0.5) for (let i = 0; i < 4; i++) {                // cinders left smouldering on the floor round it
+      const X = x + crand(-46, 46) * sm, fy = this.solidAt(X, y) ? null : this.floorBelow(X, y, 70);
+      if (fy !== null && this.goreEmbers.length < 24) this.goreEmbers.push({ x: X, y: fy - 1, t: crand(2, 4.5) });
+    }
   },
   goreTile(cx, cy, c) {                                                  // destroyTile: more of the tile comes away
     if (!this.goreSeen(cx, cy)) return;
@@ -3602,6 +3624,20 @@ Object.assign(GameScene.prototype, {
       const S = this.goreSmokes[i];
       if ((S.t -= dt) <= 0) { this.goreSmokes.splice(i, 1); continue; }
       if (fxRandom() < dt * 22) this.cfx.emit(S.x, S.y, { n: 1, angle: -Math.PI / 2, spread: 0.7, speed: [20, 60], life: [0.8, 1.7 * S.big], size: [3, Math.round(10 * S.big)], cols: [0x4a4642, 0x34312f, 0x1e1c1b], alpha: [0.5, 0], g: -40, drag: 1.2, jitter: 4 * S.big, cosmetic: true });
+    }
+    for (let i = this.goreEmbers.length - 1; i >= 0; i--) {              // cinders glow, wink and give off a thread of smoke
+      const E = this.goreEmbers[i];
+      if ((E.t -= dt) <= 0) { this.goreEmbers.splice(i, 1); continue; }
+      if (fxRandom() < dt * 9) this.cfx.emit(E.x, E.y, { n: 1, angle: -Math.PI / 2, spread: 0.8, speed: [6, 30], life: [0.3, 0.8], size: [1, 1], cols: [0xffe080, 0xff8a20, 0xa02008], add: true, g: -20, drag: 1, cosmetic: true });
+      if (fxRandom() < dt * 5) this.cfx.emit(E.x, E.y - 1, { n: 1, angle: -Math.PI / 2, spread: 0.4, speed: [8, 24], life: [0.6, 1.3], size: [2, 4], cols: [0x4a4642, 0x34312f], alpha: [0.35, 0], g: -30, drag: 1.2, cosmetic: true });
+    }
+    if ((this.goreTrailT -= dt) <= 0) {                                  // a foe under 60% health leaves a trail as it moves: blood, or oil off a machine
+      this.goreTrailT = 0.09;
+      for (const e of this.enemies.getChildren()) {
+        if (!e.alive || e.def.tiny || e.def.molten || e.hp >= e.def.hp * 0.6) continue;
+        const b = e.body; if (Math.abs(b.velocity.x) + Math.abs(b.velocity.y) < 25 || !this.goreSeen(b.center.x, b.center.y) || fxRandom() > 0.2 + 0.6 * (1 - e.hp / (e.def.hp * 0.6))) continue;
+        this.goreBlood(b.center.x + crand(-3, 3), b.center.y + crand(0, b.halfHeight * 0.6), 1, Math.PI / 2, 0.8, [5, 50], e.def.mech ? this.goreOil : BLOOD_NUM);
+      }
     }
     for (let i = this.goreLeaks.length - 1; i >= 0; i--) {               // a splashed ceiling drips
       const K = this.goreLeaks[i];

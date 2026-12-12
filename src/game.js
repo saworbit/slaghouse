@@ -238,7 +238,7 @@ class GameScene extends Phaser.Scene {
     this.ebulletList.forEach(b => b.setDepth(9).setBlendMode(ADD));
     this.laserG = this.add.graphics().setDepth(17).setBlendMode(ADD);   // enforcer laser sights
     [this.bolts, this.boltList] = mk(30, 'bolt', false);
-    [this.gibs, this.gibList] = mk(180, 'g_chunk', true);
+    [this.gibs, this.gibList] = mk(280, 'g_chunk', true);
     this.gibCursor = 0;
     this.bulletList.forEach(b => b.setDepth(9).setBlendMode(ADD));
     this.boltList.forEach(b => b.setDepth(9).setBlendMode(ADD));
@@ -1202,16 +1202,16 @@ class GameScene extends Phaser.Scene {
       if (W.burn) rd.burnT = Math.max(rd.burnT, W.burn);
       this.hitRagdoll(rd, c.x, c.y, (W.enemyDamage ?? W.maxDamage) * (0.05 + 1.2 * f * f), Math.sign(c.x - x) || 1, -0.6, 'blast');   // edge of a blast just throws them
     }
-    if (W.drums !== false) for (const k of this.barrelList) if (k.active && Math.hypot(k.x - x, k.y - y) < R + 6) {   // chain into drums
+    if (W.drums !== false) for (const k of this.barrelList) if (k.active && Math.hypot(k.x - x, k.y - y) < R + 6 + TUNE.DEBRIS.chain) {   // chain into drums
       this.damageBarrel(k, 50, 0.12); k.body.velocity.x += Math.sign(k.x - x || 1) * 140; k.body.velocity.y -= 120;
     }
-    this.blastTiles(x, y, R, W.tileDamage ?? W.maxDamage ?? 40);       // and the scenery
+    this.blastTiles(x, y, R, (W.tileDamage ?? W.maxDamage ?? 40) * TUNE.DEBRIS.tile);       // and the scenery
     for (const T of this.tars.slice()) if (Math.abs(T.y - y) < R && Math.max(0, Math.abs(T.x - x) - T.w / 2) < R) this.igniteTar(T);   // and any tar
     for (const C of this.clouds.slice()) if (Math.hypot(C.x - x, C.y - y) < R + C.r * 0.8) this.time.delayedCall(60, () => this.igniteCloud(C));   // and gas
     for (const pp of this.pipes || []) if (!pp.broken && Math.hypot(pp.x - x, pp.y - y) < R + 6) this.burstPipe(pp);                          // and pipes
     for (const m of this.mineList) if (m.active && !m.host && m.trig < 0 && Math.hypot(m.x - x, m.y - y) < R + 8) m.trig = 0.08 + Math.random() * 0.08;   // sympathetic detonations
     for (const c of this.chargeList) if (c.active && Math.hypot(c.x - x, c.y - y) < R + 6) c.fuse = Math.min(c.fuse, 0.1 + Math.random() * 0.08);
-    for (const k of this.canisterList) if (k.active && k.state === 'idle' && Math.hypot(k.x - x, k.y - y) < R + 6) this.igniteCanister(k, Math.atan2(k.y - y, k.x - x) - 0.7);
+    for (const k of this.canisterList) if (k.active && k.state === 'idle' && Math.hypot(k.x - x, k.y - y) < R + 6 + TUNE.DEBRIS.chain) this.igniteCanister(k, Math.atan2(k.y - y, k.x - x) - 0.7);
     for (const L of this.lamps) if (!L.falling && !L.dead && Math.hypot(L.x - x, L.y - y) < R + 6) this.dropLamp(L);
     this.blastProps(x, y, R, W);
     if (W.enemy && this.sentry && Math.hypot(this.sentry.x - x, this.sentry.y - 10 - y) < R + 6) this.sentry.hp -= (W.selfDamage || 20) * 1.5;   // they can wreck your turret
@@ -1680,11 +1680,12 @@ class GameScene extends Phaser.Scene {
       this.fx.emit(cx, cy, { n: 30, speed: [60, 260], life: [0.4, 0.9], size: [2, 1], cols: [0xffffff, 0xe0f8ff, 0x9adcff, 0x5aa8e0], g: 500, mode: 1, drag: 0.6 });
       this.spawnLight(cx, cy, 'glow', 0xa0e0ff, 1.5, 3, 0.9, 0.25); Sfx.shatter(); BUS.emit('callout', 'SHATTERED!'); this.addStyle(60);
     }
-    const n = rag || hay || D.noGibs ? 0 : randi(D.gibN[0], D.gibN[1]) + (src === 'rocket' ? 4 : 0), spread = D.gibSpread || 5;
+    const n = rag || hay || D.noGibs ? 0 : Math.round(randi(D.gibN[0], D.gibN[1]) * TUNE.DEBRIS.gibs) + (src === 'rocket' ? 4 : 0), spread = D.gibSpread || 5;
     for (let i = 0; i < n; i++) {
       const tex = shat && i % 2 === 0 ? pick(['g_ice1', 'g_ice2', 'g_ice3']) : i < D.gibs.length ? D.gibs[i] : pick(D.gibs);
       const g = this.spawnGib(tex, cx + rand(-spread, spread), cy + rand(-spread, spread), dx * rand(60, 220) * power + rand(-130, 130) * power, (dy * 120 - rand(140, 330)) * power, shat ? 'metal' : D.molten ? 'slag' : D.mech ? 'metal' : undefined);
       if (shat) g.setTint(0xc8f0ff); else if (charred && !D.molten) g.setTint(0x7a5a48);                  // burnt to a crisp
+      g.spent = false;                                                  // a body's chunks are shrapnel (TUNE.DEBRIS); scenery debris isn't
     }
     if (e.elite) this.eliteDeath(e, cx, cy);
     if (D.death) this[D.death](e, cx, cy, dx, src, charred);           // its own death: blasts, spills, loose parts, a boss's fall

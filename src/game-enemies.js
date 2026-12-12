@@ -1435,7 +1435,8 @@ Object.assign(GameScene.prototype, {
       if (e.aggro && alive) {
         e.aimA += clamp(da, -2 * dt, 2 * dt);
         const dir = dx > 0 ? 1 : -1, ground = this.standAt(b.center.x + dir * (b.halfWidth + 4), b.bottom + 4);
-        b.velocity.x = approach(b.velocity.x, (ground || dy > 20) && Math.abs(dx) > 60 ? dir * T.speed * (1 + stage * 0.35) : 0, 300 * dt);
+        const hunt = e.blindT > 3;                                         // lost you for 3 s: it steps off its ledge to look, whatever the drop (a blast can leave it on a ledge with nothing under the edge)
+        b.velocity.x = approach(b.velocity.x, (ground || dy > 20 || hunt) && Math.abs(dx) > 60 ? dir * T.speed * (1 + stage * 0.35) : 0, 300 * dt);
         if (onGround && (dir > 0 ? b.blocked.right : b.blocked.left)) b.velocity.y = -300;   // clambers over junk
         if (e.atkCd <= 0 && e.sees && dist < 320) { e.ai = 'spin'; e.aiUntil = now + attack.spinMs; Sfx.charge(0.8); Sfx.growl(true); }
       } else {
