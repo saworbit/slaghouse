@@ -1,5 +1,5 @@
 // Build-to-build kind check (#147). Serves the working tree and a git ref side by side in headless Chrome, runs
-// dump.js's spawn, draw and kill dumps for every enemy kind in both, and lists the kinds and cases that differ.
+// dump.js's spawn, draw, kill and act dumps for every enemy kind in both, and lists the kinds and cases that differ.
 // Use it around a refactor or a balance pass to see exactly which kinds it touched.
 //   node dev/playtest/compare.mjs                 (working tree against origin/main)
 //   node dev/playtest/compare.mjs HEAD~1          (any commit, branch or tag)

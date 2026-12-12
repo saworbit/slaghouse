@@ -7,6 +7,12 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Added
 
+- `compare.mjs` now watches what each kind does, not only how it spawns, draws and dies (#217). A new `act` case
+  aggroes the kind 7 tiles from a still player on a cleared floor and runs the game for 4 seconds (8 for a boss or
+  mini-boss, from 13 tiles), listing every enemy bullet, bolt and projectile with its frame, texture, body size,
+  velocity and life, and each hit, blast and summon. Shrinking the Sniper's bullet from 4 px to 3 is reported as one
+  line on one kind. `fxRandom.seed(n)` restarts the cosmetic stream, and the dump seeds it per case, which stops the
+  pylon and the Conductor from differing between two loads of the same build. A full run takes about 50 seconds.
 - A play-test check for the campaign bot's harmless-rail-shot rule: with a grunt behind a stack of loose crates ten
   deep, the bot must mark its spot blind, leave it within 6 s and then hurt the grunt. It fails with the rule's
   condition put back to `!target` (#218).

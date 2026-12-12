@@ -16,7 +16,7 @@ Load them from DevTools or use the headless runner. The game's built-in `SlagLab
 | `checkpoint.js` | `window.CP` checks campaign saves, including legacy checkpoints, and scripted pacing via `CP.progression()`, `CP.furnacePacing()` and `CP.latePacing()`. `CP.linkerRecovery()` checks escape from the Furnace ceiling pockets. `CP.traversal()` checks catwalk access and wall jumps. `CP.mutatorHazards()` checks that MOON BOOTS and LIGHTS OUT stay on through Slag Rain's scripted rain. `CP.modifierCues()` checks that low gravity is called before it starts and ends, and that the Furnace vents restart with a tell. `CP.hudReset()` checks that a reset clears the multi-kill label. `CP.liftRoute()`, `CP.valveRoute()`, `CP.breakerRoute()` and `CP.modeLifts()` check the route as world objects: the lift waits for a clear area and shields you in the car, the next act opens on the car arriving, Meltdown's valve crews and heat lock, Act 05's breaker, and the OVERTIME and BOSS RUSH lifts. `CP.actStart(n, play)` checks a `?act=N` test start: every act's test checkpoint is accepted, the page opens on Continue, and with `play` the run starts act N's first operation and counts toward nothing lifetime. |
 | `lab.js` | `checkLab()` verifies presets, snapshots, roster validation, reset and save isolation through the browser API. |
 | `lab-sweep.js` | `labSweep('weapons' \| 'mobs' \| 'hazards')` fires weapons through player input and uses controlled fixtures to exercise enemy AI, boss phases, machinery, breakables and traversal. A weapon that hurts its dummy must count a hit for each shot that connected, so accuracy stays fair. |
-| `dump.js` | `window.KD`: `KD.run(kinds, states)` spawns, draws and kills each kind on a seeded RNG and pinned clocks and returns what each step did, line by line, for `compare.mjs` to diff. `KD.kinds()` and `KD.states()` list the build's kinds and the AI states its scene tests for |
+| `dump.js` | `window.KD`: `KD.run(kinds, states)` spawns, draws, kills and fights each kind on a seeded RNG and pinned clocks and returns what each step did, line by line, for `compare.mjs` to diff. `KD.kinds()` and `KD.states()` list the build's kinds and the AI states its scene tests for |
 | `compare.mjs` | Runs `dump.js` in the working tree and in a git ref side by side and lists the kinds and cases that differ. See [Comparing two builds](#comparing-two-builds) |
 | `run.mjs` | Serves the repo, opens the game in headless Chrome and runs the checks below. CI runs it on pushes to `main` and on pull requests. |
 | `campaign-bot.js` | The campaign controller follows platforms, jumps, grapples, climbs walls, takes long drops, dodges fire, steps off burning, corrosive, gassed or live ground and seeks medkits using normal game mechanics. It plans on the same graph `run.mjs` checks, the player's long drops and wall climbs included. It keeps after the foe it's chasing while it can reach and hurt it, unless one in sight is much closer. A foe stranded on a deck whose steps were blown away comes last, and the controller shoots it from any reachable spot that can see it rather than trying to reach it. It rates a spot's shot along the line its body fires from. If it still parks at a spot with no clear shot and hurts nothing for 2.2 s, it marks that spot blind to the foe for 20 s and picks another; a railgun shot through cover that does no harm counts as no shot. It keeps what it has learned (its foe, the time since it hurt it, blind spots and passed-over medkits) when a broken tile rebuilds the graph, so a shot that only breaks crates is not progress. It stops at the edge of burning ground rather than walk into it, and treats the spot a falling slag drop will land on as burning. While a Slag Rain shower falls it prefers spots under a ceiling, a deck or a grating. It counts the Slag Wyrm's eruption column, or the whole floor it skims, as a hazard from the start of its tell, hops over a skim, and waits for a buried Wyrm on a deck too short for it to skim. The walk to a route station counts for little, so crates beside a lift don't hold it. A medkit it gets no closer to for 5 s is passed over for 30 s. Each campaign's line counts the blind spots and passed-over medkits. On a route it turns valves and pulls the breaker under fire, and it fights a valve crew rather than wait at a lift that won't come (the scene's `routeGoal()`). |
@@ -98,18 +98,28 @@ The ref defaults to `origin/main`. Each kind is spawned in the campaign, in OVER
 drawn once in every AI state the scene tests for (status marks off and on, plain and busy state fields), and killed
 by bullet, pellet, rocket, shatter, tick blast, crush, kick, execute and ripper, with a big overkill, a headshot, as
 an elite, burning, while held, as the second last foe, as the last foe of a wave and as the last foe of the run.
+Then it acts (#217): the kind is aggroed on a cleared stretch of floor, 7 tiles from a player who stands still, and
+the game runs for 4 seconds. A flier starts 4 tiles up. A boss or mini-boss starts 13 tiles off and gets 8 seconds.
+Every enemy bullet, drone bolt and projectile it fires is listed with the frame, texture, body size, velocity and
+life, and for a bullet its damage, `snipe` and `keg`; so are hits on the player, blasts, foes it brings in, the
+fields it ends with and any foes left beside it. A shot that changes size, speed, damage or timing shows up here
+even when the spawn, draw and kill cases match.
 It records every field a spawn sets, the body and attached images, both graphics layers' command buffers, BUS
 events, timers, gib, light, blast, spawn, fx, shake and hit stop calls, and how many random draws each step used.
 Cases with the same change print once with a count. Lines that match but come in another order are called out,
-since a moved random draw is enough to change a seeded campaign. It takes about 40 seconds, exits 0 when nothing
+since a moved random draw is enough to change a seeded campaign. It takes about 50 seconds, exits 0 when nothing
 differs, 1 when anything does or a page throws, and 2 on a bad option or ref.
 
 Both pages run the working tree's `harness.js` and `dump.js`. What keeps a dump the same between page loads:
 
 - pin `game.loop.now` before `T.boot`, set `Sfx.muted`, and seed `Math.random` before each spawn and each step
+- seed the cosmetic stream as well, with `fxRandom.seed(n)`, after `T.boot` and before each case. The title screen
+  draws from it for as long as the page took to load, which used to make lightning draws (the pylon, the Conductor)
+  differ between two loads of one build. A ref from before #217 has no `fxRandom.seed`, so against one of those the
+  lightning can still differ
 - pin the scene clock (`g.time.now`) after `T.setup`, and point `Date.now` at the loop clock
-- after a spawn or a kill, fire only the scene clock's timers (`g.time.preUpdate` and `g.time.update`); full
-  `T.run` steps don't repeat between page loads
+- after a spawn or a kill, fire only the scene clock's timers (`g.time.preUpdate` and `g.time.update`). The act
+  cases take full `T.run` steps, which repeat once both random streams are seeded
 - give both builds the same list of kinds in the same order, since state carries over from one kind to the next.
   `compare.mjs` uses the ref's order and adds any kinds only the working tree has at the end
 
