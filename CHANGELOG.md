@@ -518,6 +518,13 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Fixed
 
+- **Closing the Lab controls in the frame they opened left the room paused** with no menu to resume from. Phaser
+  queues a scene's pause until its next step, and the panel only resumed a scene that was already paused. It now
+  goes by the run's own pause flag, so the resume queues behind the pause. This was the Lab menu check timing out at
+  "resume on Escape" on a slow frame; the check now opens and closes the panel inside one frame as well (#228).
+- `run.mjs --only` reports the same total for every filter in one mode. The legacy and damaged save checks that are
+  built from the checkpoint save went uncounted when the filter left the save out, so `--quick --only='#189'` said
+  4 of 53 and another filter said 3 of 57 on one build (#234).
 - The campaign bot burns less and reads the Slag Wyrm. It kept stepping out of a puddle and following its route
   straight back in, a fire tick each lap: it now stops at the edge of burning ground. A falling slag drop's landing
   spot counts as burning, and while a Slag Rain shower falls it prefers spots under a ceiling, a deck or a grating
