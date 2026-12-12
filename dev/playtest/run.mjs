@@ -17,6 +17,7 @@
 //   - every enemy bullet's fields reset by spawnEBullet (#203), and every OVERTIME boss in ARENAS 06-10 (#179)
 //   - full VB.campaign(1500) runs (vibe.js), which must win with every wave enemy killed and no survivors; each line
 //     counts the bot's blind spots and passed-over medkits (#201)
+//   - the campaign bot against a crate stack its rail can't clear: it marks the spot blind and moves (#218)
 // Any page error or console error fails the run too. Exits 1 and names each failure.
 //   npm ci --prefix dev/playtest        (once: installs playwright-core, no browser download)
 //   node dev/playtest/run.mjs           (all checks, then eight Normal campaigns; seven must win)
