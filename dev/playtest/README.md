@@ -47,7 +47,8 @@ where it lay without drawing a seeded random number. Campaign checks cover weapo
 the Gunship warning and fire cleanup, staged Furnace squads, Linker descent, catwalk access, repeated wall jumps and
 late machinery and boss phases. The campaign bot has its own: a grunt behind a stack of loose crates ten deep, where
 the bot's rail shots only break crates, so it must mark the spot blind, leave it within 6 s and then hurt the grunt
-(#218). Checkpoint coverage includes reload, retry, legacy migration and five damaged saves.
+(#218); a burning patch on its way to a grunt, which it must wait out at the edge without a burn; and a Slag Wyrm
+made to skim along its floor, then one made to breach under it, whose head must miss it (#232). Checkpoint coverage includes reload, retry, legacy migration and five damaged saves.
 The full suite calls `VB.campaign(1500)` for Normal seeds 91, 404, 137, 5, 15, 1, 13 and 17, and at least seven must
 win. Each winning run must complete all ten operations, win with the full kill count, and leave zero survivors at the
 lifts and at victory. The Smelter's death sequence pops everything it summoned, so none may be left a second after it
