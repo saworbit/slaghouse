@@ -1562,7 +1562,7 @@ Object.assign(GameScene.prototype, {
     else {
       const o = H.o; o.body.setVelocity(vx, vy);
       if (H.kind === 'barrel' || H.kind === 'charge') { o.kicked = true; o.prevV = T.throw; }
-      if (H.kind === 'gib') o.body.angularVelocity = rand(-900, 900);
+      if (H.kind === 'gib') { o.body.angularVelocity = rand(-900, 900); o.spent = true; }   // the tractor's own 10 is its hit; no shrapnel on top
       if (H.kind === 'enemy') { o.kickedT = 0.9; o.stunT = Math.max(o.stunT, 0.9); o.lastVx = vx; BUS.emit('callout', 'YEET'); }
       if (H.kind === 'canister') this.igniteCanister(o, a); else this.thrown.push(q);
     }

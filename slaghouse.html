@@ -301,7 +301,7 @@
                           10+ tiles wrecked inside 2.5 s: CHAOS!
     Breakable terrain ... crates 55 HP (fall if nothing is under them), girders 80 HP, gratings 30 HP.
                           Girders/gratings hang from their anchors (original ends or anything bolted to
-                          solid metal) and drop anything more than 3 tiles out. Blasts (x(1.15 - d/R)),
+                          solid metal) and drop anything more than 3 tiles out. Blasts (x1.5, x(1.15 - d/R)),
                           bullets 3-5, saw ricochets 14, kicks 18, rails punch through 3 tiles, the
                           rammer bulldozes, boss slams cave things in. Falling blocks crush for 80.
                           Outside the Lab, the few that are the only way up to a solid deck are reinforced
@@ -315,6 +315,10 @@
                           kills leave a headless body that spurts). Corpses take hits, kicks, fire, saws,
                           rails and blasts and burst into gibs at 35-55 corpse HP. Max 10, oldest fade.
                           Rockets, grenades, big overkill, point-blank shotgun and the heavy still gib.
+    Wreckage ............ a burst body throws 1.4x the chunks (280 on screen at most). A chunk of a body moving faster
+                          than 300 px/s, 0.12 s or more into its flight, does 3 to a foe it hits, once, and a
+                          foe takes that at most every 0.5 s. A blast reaches drums and gas cans 16 px
+                          further.
     Headshots ........... x2 damage on humanoid heads (top quarter of the body); headshot kills pop the head
     Enemy HP ............ Grunt 45 (4 nails / 1-2 blasts / 1 grenade / 1 rocket)
                           Drone 30 (3 nails / 1 blast / 1 grenade / 1 rocket)
@@ -388,7 +392,7 @@
                           them (bubble flashes). Kill it and the shields drop.
     Juggernaut 420 HP ... mini-boss with its own health bar: 0.65 s spin-up (laser tell), then a 1.8 s minigun
                           sweep (12 rounds/s, 3 dmg) that lags behind you. Armour cracks off at 66% / 33%,
-                          each stage faster.
+                          each stage faster. After 3 s without sight of you it steps off its ledge to look.
     Cloaker 45 HP ....... phase-cloaked assassin (6% visible + two cyan eyes); within 64 px it flickers in for
                           0.35 s, lunges (20 dmg) and fades out to reposition. Any hit reveals it for 1.5 s.
     Pyro 60 HP .......... fireproof firebomber: 0.5 s windup, lobs a bottle that bursts into a 4 s fire patch
@@ -1100,6 +1104,11 @@ const TUNE = {
   TURRET:  { fireCd: 1.3, tellMs: 300, speed: 300, dmg: 6 },
   DUELIST: { windupMs: 300, comboMs: 170, lunge: 300 },
   VOLATILE:{ radius: 40, maxDamage: 35, minDamage: 10, selfDamage: 0, push: 220, maxRise: 300, tileDamage: 15 },
+  // ---- wreckage round ----
+  // gibs: how many more chunks a burst body throws. tile: how much harder a blast hits breakable tiles. chain: how
+  // much further (px) a blast reaches drums and gas cans. shrapnel: what a chunk of a body thrown faster than `speed` px/s does
+  // to a foe it hits (speed is |vx| + |vy| just before), once per chunk, at most once per foe every `gap` ms, and not in its first `arm` s of flight.
+  DEBRIS:  { gibs: 1.4, tile: 1.5, chain: 16, shrapnel: 3, speed: 300, arm: 0.12, gap: 500 },
   WALL:    { slide: 90, reach: 3, climbX: 55, jumpX: 110, crossX: 160, jumpK: 1.07, grace: 160, lock: 45 },
   // ---- ironclad round ----
   FLARE:   { cooldown: 700, speed: 330, burn: 6, dps: 10, igniteR: 22, lightR: 90, max: 4 },
@@ -8878,7 +8887,7 @@ class GameScene extends Phaser.Scene {
     this.ebulletList.forEach(b => b.setDepth(9).setBlendMode(ADD));
     this.laserG = this.add.graphics().setDepth(17).setBlendMode(ADD);   // enforcer laser sights
     [this.bolts, this.boltList] = mk(30, 'bolt', false);
-    [this.gibs, this.gibList] = mk(180, 'g_chunk', true);
+    [this.gibs, this.gibList] = mk(280, 'g_chunk', true);
     this.gibCursor = 0;
     this.bulletList.forEach(b => b.setDepth(9).setBlendMode(ADD));
     this.boltList.forEach(b => b.setDepth(9).setBlendMode(ADD));
@@ -9842,16 +9851,16 @@ class GameScene extends Phaser.Scene {
       if (W.burn) rd.burnT = Math.max(rd.burnT, W.burn);
       this.hitRagdoll(rd, c.x, c.y, (W.enemyDamage ?? W.maxDamage) * (0.05 + 1.2 * f * f), Math.sign(c.x - x) || 1, -0.6, 'blast');   // edge of a blast just throws them
     }
-    if (W.drums !== false) for (const k of this.barrelList) if (k.active && Math.hypot(k.x - x, k.y - y) < R + 6) {   // chain into drums
+    if (W.drums !== false) for (const k of this.barrelList) if (k.active && Math.hypot(k.x - x, k.y - y) < R + 6 + TUNE.DEBRIS.chain) {   // chain into drums
       this.damageBarrel(k, 50, 0.12); k.body.velocity.x += Math.sign(k.x - x || 1) * 140; k.body.velocity.y -= 120;
     }
-    this.blastTiles(x, y, R, W.tileDamage ?? W.maxDamage ?? 40);       // and the scenery
+    this.blastTiles(x, y, R, (W.tileDamage ?? W.maxDamage ?? 40) * TUNE.DEBRIS.tile);       // and the scenery
     for (const T of this.tars.slice()) if (Math.abs(T.y - y) < R && Math.max(0, Math.abs(T.x - x) - T.w / 2) < R) this.igniteTar(T);   // and any tar
     for (const C of this.clouds.slice()) if (Math.hypot(C.x - x, C.y - y) < R + C.r * 0.8) this.time.delayedCall(60, () => this.igniteCloud(C));   // and gas
     for (const pp of this.pipes || []) if (!pp.broken && Math.hypot(pp.x - x, pp.y - y) < R + 6) this.burstPipe(pp);                          // and pipes
     for (const m of this.mineList) if (m.active && !m.host && m.trig < 0 && Math.hypot(m.x - x, m.y - y) < R + 8) m.trig = 0.08 + Math.random() * 0.08;   // sympathetic detonations
     for (const c of this.chargeList) if (c.active && Math.hypot(c.x - x, c.y - y) < R + 6) c.fuse = Math.min(c.fuse, 0.1 + Math.random() * 0.08);
-    for (const k of this.canisterList) if (k.active && k.state === 'idle' && Math.hypot(k.x - x, k.y - y) < R + 6) this.igniteCanister(k, Math.atan2(k.y - y, k.x - x) - 0.7);
+    for (const k of this.canisterList) if (k.active && k.state === 'idle' && Math.hypot(k.x - x, k.y - y) < R + 6 + TUNE.DEBRIS.chain) this.igniteCanister(k, Math.atan2(k.y - y, k.x - x) - 0.7);
     for (const L of this.lamps) if (!L.falling && !L.dead && Math.hypot(L.x - x, L.y - y) < R + 6) this.dropLamp(L);
     this.blastProps(x, y, R, W);
     if (W.enemy && this.sentry && Math.hypot(this.sentry.x - x, this.sentry.y - 10 - y) < R + 6) this.sentry.hp -= (W.selfDamage || 20) * 1.5;   // they can wreck your turret
@@ -10320,11 +10329,12 @@ class GameScene extends Phaser.Scene {
       this.fx.emit(cx, cy, { n: 30, speed: [60, 260], life: [0.4, 0.9], size: [2, 1], cols: [0xffffff, 0xe0f8ff, 0x9adcff, 0x5aa8e0], g: 500, mode: 1, drag: 0.6 });
       this.spawnLight(cx, cy, 'glow', 0xa0e0ff, 1.5, 3, 0.9, 0.25); Sfx.shatter(); BUS.emit('callout', 'SHATTERED!'); this.addStyle(60);
     }
-    const n = rag || hay || D.noGibs ? 0 : randi(D.gibN[0], D.gibN[1]) + (src === 'rocket' ? 4 : 0), spread = D.gibSpread || 5;
+    const n = rag || hay || D.noGibs ? 0 : Math.round(randi(D.gibN[0], D.gibN[1]) * TUNE.DEBRIS.gibs) + (src === 'rocket' ? 4 : 0), spread = D.gibSpread || 5;
     for (let i = 0; i < n; i++) {
       const tex = shat && i % 2 === 0 ? pick(['g_ice1', 'g_ice2', 'g_ice3']) : i < D.gibs.length ? D.gibs[i] : pick(D.gibs);
       const g = this.spawnGib(tex, cx + rand(-spread, spread), cy + rand(-spread, spread), dx * rand(60, 220) * power + rand(-130, 130) * power, (dy * 120 - rand(140, 330)) * power, shat ? 'metal' : D.molten ? 'slag' : D.mech ? 'metal' : undefined);
       if (shat) g.setTint(0xc8f0ff); else if (charred && !D.molten) g.setTint(0x7a5a48);                  // burnt to a crisp
+      g.spent = false;                                                  // a body's chunks are shrapnel (TUNE.DEBRIS); scenery debris isn't
     }
     if (e.elite) this.eliteDeath(e, cx, cy);
     if (D.death) this[D.death](e, cx, cy, dx, src, charred);           // its own death: blasts, spills, loose parts, a boss's fall
@@ -14769,7 +14779,7 @@ Object.assign(GameScene.prototype, {
     else {
       const o = H.o; o.body.setVelocity(vx, vy);
       if (H.kind === 'barrel' || H.kind === 'charge') { o.kicked = true; o.prevV = T.throw; }
-      if (H.kind === 'gib') o.body.angularVelocity = rand(-900, 900);
+      if (H.kind === 'gib') { o.body.angularVelocity = rand(-900, 900); o.spent = true; }   // the tractor's own 10 is its hit; no shrapnel on top
       if (H.kind === 'enemy') { o.kickedT = 0.9; o.stunT = Math.max(o.stunT, 0.9); o.lastVx = vx; BUS.emit('callout', 'YEET'); }
       if (H.kind === 'canister') this.igniteCanister(o, a); else this.thrown.push(q);
     }
@@ -18522,7 +18532,8 @@ Object.assign(GameScene.prototype, {
       if (e.aggro && alive) {
         e.aimA += clamp(da, -2 * dt, 2 * dt);
         const dir = dx > 0 ? 1 : -1, ground = this.standAt(b.center.x + dir * (b.halfWidth + 4), b.bottom + 4);
-        b.velocity.x = approach(b.velocity.x, (ground || dy > 20) && Math.abs(dx) > 60 ? dir * T.speed * (1 + stage * 0.35) : 0, 300 * dt);
+        const hunt = e.blindT > 3;                                         // lost you for 3 s: it steps off its ledge to look, whatever the drop (a blast can leave it on a ledge with nothing under the edge)
+        b.velocity.x = approach(b.velocity.x, (ground || dy > 20 || hunt) && Math.abs(dx) > 60 ? dir * T.speed * (1 + stage * 0.35) : 0, 300 * dt);
         if (onGround && (dir > 0 ? b.blocked.right : b.blocked.left)) b.velocity.y = -300;   // clambers over junk
         if (e.atkCd <= 0 && e.sees && dist < 320) { e.ai = 'spin'; e.aiUntil = now + attack.spinMs; Sfx.charge(0.8); Sfx.growl(true); }
       } else {
@@ -22181,17 +22192,19 @@ Object.assign(GameScene.prototype, {
       if (src !== 'arc') this.fxBlood(x, y, 2, Math.atan2(iy, ix) + Math.PI, 1.2, [30, 90]);
       if (rd.sndT <= 0 && src !== 'arc') { rd.sndT = 0.06; Sfx.squish(); }
       if (rd.flashT <= 0 && src !== 'arc') { rd.flashT = 0.05; rd.parts.forEach(q => q.img.setTexture(q.tex + '_w').setTint(0xffffff)); }
+      if (src !== 'arc' && rd.char < 0.8 && this.goreSeen(x, y)) this.goreBlood(x, y, 5, Math.atan2(iy, ix), 0.7, [120, 340]);   // expansion: gore (cosmetic only)
     }
     if (rd.hp <= 0) this.gibRagdoll(rd, ix, iy, src);
   },
   gibRagdoll(rd, dx, dy, src) {
     if (rd.gone) return;
-    const D = ENEMY[rd.kind], P = rd.pts, c = P[2], n = Math.round(randi(D.gibN[0], D.gibN[1]) * 0.85), pw = src === 'blast' ? 1.5 : 1;
+    const D = ENEMY[rd.kind], P = rd.pts, c = P[2], n = Math.round(randi(D.gibN[0], D.gibN[1]) * 0.85 * TUNE.DEBRIS.gibs), pw = src === 'blast' ? 1.5 : 1;
     const list = D.gibs.filter(t => t !== 'g_shield');
     for (let i = 0; i < n; i++) {
       const q = P[i % P.length], tex = i < list.length ? list[i] : pick(list);
       const g = this.spawnGib(tex, q.x + rand(-2, 2), q.y + rand(-2, 2), (dx * rand(60, 220) + rand(-140, 140)) * pw + q.vx * 0.3, (dy * 120 - rand(150, 320)) * pw);
       if (rd.char > 0.5) g.setTint(0x7a5a48);
+      g.spent = false;
     }
     if (!rd.headless && D.head) { const hp = P[0]; this.spawnGib(D.head, hp.x, hp.y, dx * 140 + rand(-80, 80), -rand(200, 340)); }
     this.fxBlood(c.x, c.y, 30, -Math.PI / 2, Math.PI * 2, [60, 280]);
@@ -24832,8 +24845,20 @@ Object.assign(GameScene.prototype, {
     g.setVelocity(vx, vy); g.body.setAngularVelocity(rand(-900, 900));
     g.setRotation(rand(0, Math.PI * 2)).setAlpha(1);
     Object.assign(g, { ttl: shell ? rand(2.5, 3.5) : metal ? rand(3, 5) : rand(7, 10), bleed: shell || metal ? 0 : rand(0.4, 1.4), bleedT: 0,
-      shell, metal, kickT: 0, prevV: 0, stuckT: 0, canStick: !shell && !metal, hot: kind === 'slag' ? rand(1.2, 2.6) : 0 });
+      shell, metal, kickT: 0, prevV: 0, stuckT: 0, canStick: !shell && !metal, hot: kind === 'slag' ? rand(1.2, 2.6) : 0, age: 0, spent: true });   // spent: no shrapnel; only a body's own chunks are armed (killEnemy, gibRagdoll)
     return g;
+  },
+  gibShrapnel(g) {                                                     // one foe, once: the chunk is spent and drops
+    const now = this.time.now, W = TUNE.DEBRIS, v = g.body.velocity;
+    for (const e of this.enemies.getChildren()) {
+      if (!e.alive || e.under || e.def.tiny || now < (e.shrapT || 0)) continue;
+      const b = e.body; if (g.x < b.left - 4 || g.x > b.right + 4 || g.y < b.top - 4 || g.y > b.bottom + 4) continue;
+      const dir = Math.sign(b.center.x - g.x) || 1;
+      g.spent = true; g.canStick = false; e.shrapT = now + W.gap;       // it bounces off; it doesn't stick to what it hit
+      v.x = -dir * 60; v.y = Math.min(v.y, -60);                         // before the hit: a kill can recycle this very chunk
+      this.damageEnemy(e, W.shrapnel, dir, 0, 'shrapnel');
+      return;
+    }
   },
   updateGibs(dt) {
     for (const g of this.gibList) {
@@ -24855,6 +24880,8 @@ Object.assign(GameScene.prototype, {
         continue;
       }
       const sp = Math.abs(b.velocity.x) + Math.abs(b.velocity.y);
+      g.age += dt;
+      if (!g.spent && g.age > TUNE.DEBRIS.arm && g.prevV > TUNE.DEBRIS.speed) this.gibShrapnel(g);   // a chunk thrown hard enough hurts what it hits (prevV: its speed before the hit stopped it)
       if (b.blocked.down || b.touching.down) {
         b.velocity.x *= Math.pow(0.04, dt); b.angularVelocity *= Math.pow(0.002, dt);
         if (Math.abs(b.angularVelocity) < 20) b.angularVelocity = 0;
@@ -25279,7 +25306,7 @@ Object.assign(GameScene.prototype, {
     this.cfx.paint = (x, y, p, wall) => this.gorePaintDrop(x, y, p.fixed !== undefined ? p.fixed : p.cols[0], wall);   // cosmetic drops paint too (mode 2)
     this.goreBits = []; this.goreBitI = 0;
     for (let i = 0; i < 70; i++) { const g = this.add.image(-99, -99, 'g_chunk').setVisible(false).setDepth(5.9); g.on = false; this.goreBits.push(g); }   // scraps: sprites with their own little physics, no bodies
-    this.gorePools = []; this.goreDrips = []; this.goreLeaks = []; this.goreSmokes = [];
+    this.gorePools = []; this.goreDrips = []; this.goreLeaks = []; this.goreSmokes = []; this.goreEmbers = []; this.goreTrailT = 0;
     this.goreT = 0; this.goreWet = 0; this.goreWetCol = '154,20,20'; this.goreStepX = 0; this.goreCam = 0; this.goreBleedT = 0; this.goreHp = null; this.goreDead = false; this.goreLast = null;
     this.goreOil = [0x16130f, 0x221c14, 0x0c0b0a, 0x2e2418]; this.goreChar = [0x1a0f0a, 0x2a140a, 0x100a08];
     this.goreDry = new Set(['flame', 'burn', 'cryo', 'arc', 'microwave', 'heatray', 'acid', 'gas', 'net', 'stasis']);   // hits that draw no blood
@@ -25370,7 +25397,8 @@ Object.assign(GameScene.prototype, {
   },
   goreKill(e, cx, cy, dx, dy, src, rag) {                                // killEnemy, beside polKill
     if (!this.goreSeen(cx, cy)) return;
-    const D = e.def, m = this.polMat(D), b = e.body, k = clamp(Math.max(D.fw || 12, D.fh || 12) / 20, 0.5, 2.4);
+    const D = e.def, m = this.polMat(D), b = e.body;
+    const k = clamp(Math.max(D.fw || 12, D.fh || 12) / 20, 0.5, 2.4) * (1 + Math.min(this.combo, 10) * 0.08) * (src === 'rocket' ? 1.4 : 1);   // bigger foes, longer chains and blasts: more of it
     dx = dx || 0; dy = dy || 0;
     const a = dx || dy ? Math.atan2(dy, dx) : -Math.PI / 2, up = -Math.PI / 2;
     if (D.tiny) { this.goreBlood(cx, cy, 5, 0, Math.PI * 2, [30, 150], m ? this.goreOil : BLOOD_NUM); return; }
@@ -25394,6 +25422,7 @@ Object.assign(GameScene.prototype, {
     this.goreBlood(cx, cy, Math.round((rag ? 18 : 36) * k), up, Math.PI * 2, [80, 360]);
     this.goreBlood(cx, cy, Math.round(18 * k), a, 0.7, [220, 560]);     // out the far side, as far as the next wall
     this.goreBlood(cx, b.top, Math.round(10 * k), up, 0.9, [200, 470]); // and straight up
+    if (D.head && e.lastHs) this.goreBlood(cx, b.top, 22, up, 0.35, [320, 620]);   // a headshot: a jet off the neck
     this.cfx.emit(cx, cy, { n: Math.round(12 * k), speed: [10, 90], life: [0.6, 1.6], size: [4, 10], cols: [0x8a1010, 0x5a0808], alpha: [0.5, 0], g: 20, drag: 2.2, jitter: 6, cosmetic: true });   // a red haze that hangs
     this.cfx.emit(cx, cy, { n: 5, speed: [80, 280], life: [0.6, 1.2], size: [2, 1], cols: [0xe8e0d0, 0xb8b0a0], randCol: true, g: 700, drag: 0.3, mode: 1, cosmetic: true });   // bone chips
     if (!rag && !D.noGibs) bits(Math.round(5 * k), 0, e.burnT > 0 ? 0x7a5a48 : 0);
@@ -25431,6 +25460,10 @@ Object.assign(GameScene.prototype, {
       }
     }
     if (this.goreSmokes.length < 12) this.goreSmokes.push({ x, y, t: 1.1 * sm, big: sm });
+    if (plain && s > 0.5) for (let i = 0; i < 4; i++) {                // cinders left smouldering on the floor round it
+      const X = x + crand(-46, 46) * sm, fy = this.solidAt(X, y) ? null : this.floorBelow(X, y, 70);
+      if (fy !== null && this.goreEmbers.length < 24) this.goreEmbers.push({ x: X, y: fy - 1, t: crand(2, 4.5) });
+    }
   },
   goreTile(cx, cy, c) {                                                  // destroyTile: more of the tile comes away
     if (!this.goreSeen(cx, cy)) return;
@@ -25472,6 +25505,20 @@ Object.assign(GameScene.prototype, {
       const S = this.goreSmokes[i];
       if ((S.t -= dt) <= 0) { this.goreSmokes.splice(i, 1); continue; }
       if (fxRandom() < dt * 22) this.cfx.emit(S.x, S.y, { n: 1, angle: -Math.PI / 2, spread: 0.7, speed: [20, 60], life: [0.8, 1.7 * S.big], size: [3, Math.round(10 * S.big)], cols: [0x4a4642, 0x34312f, 0x1e1c1b], alpha: [0.5, 0], g: -40, drag: 1.2, jitter: 4 * S.big, cosmetic: true });
+    }
+    for (let i = this.goreEmbers.length - 1; i >= 0; i--) {              // cinders glow, wink and give off a thread of smoke
+      const E = this.goreEmbers[i];
+      if ((E.t -= dt) <= 0) { this.goreEmbers.splice(i, 1); continue; }
+      if (fxRandom() < dt * 9) this.cfx.emit(E.x, E.y, { n: 1, angle: -Math.PI / 2, spread: 0.8, speed: [6, 30], life: [0.3, 0.8], size: [1, 1], cols: [0xffe080, 0xff8a20, 0xa02008], add: true, g: -20, drag: 1, cosmetic: true });
+      if (fxRandom() < dt * 5) this.cfx.emit(E.x, E.y - 1, { n: 1, angle: -Math.PI / 2, spread: 0.4, speed: [8, 24], life: [0.6, 1.3], size: [2, 4], cols: [0x4a4642, 0x34312f], alpha: [0.35, 0], g: -30, drag: 1.2, cosmetic: true });
+    }
+    if ((this.goreTrailT -= dt) <= 0) {                                  // a foe under 60% health leaves a trail as it moves: blood, or oil off a machine
+      this.goreTrailT = 0.09;
+      for (const e of this.enemies.getChildren()) {
+        if (!e.alive || e.def.tiny || e.def.molten || e.hp >= e.def.hp * 0.6) continue;
+        const b = e.body; if (Math.abs(b.velocity.x) + Math.abs(b.velocity.y) < 25 || !this.goreSeen(b.center.x, b.center.y) || fxRandom() > 0.2 + 0.6 * (1 - e.hp / (e.def.hp * 0.6))) continue;
+        this.goreBlood(b.center.x + crand(-3, 3), b.center.y + crand(0, b.halfHeight * 0.6), 1, Math.PI / 2, 0.8, [5, 50], e.def.mech ? this.goreOil : BLOOD_NUM);
+      }
     }
     for (let i = this.goreLeaks.length - 1; i >= 0; i--) {               // a splashed ceiling drips
       const K = this.goreLeaks[i];

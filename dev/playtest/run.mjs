@@ -16,6 +16,8 @@
 //     fall each still show their marks and particles (#230)
 //   - the gore layer (gore.js): a hit, a kill and its pool, a burst corpse, a blast, a broken tile, a chipped wall,
 //     a kill-cam, a hurt player, wet boots and your death each still show, and the layer draws no Math.random
+//   - the wreckage rules (wreck.js): more chunks off a burst body, harder tile damage and a longer reach to drums
+//     from a blast, and a fast chunk that hurts a foe once
 //   - every arena's nav graph, with the player's long drops and wall climbs: each standing cell reaches the start
 //     and gets back (#125); no blast strands a deck (#188); a Gunship can cross every arena at its height (#200)
 //   - the campaign checkpoint checks (checkpoint.js): save at the Furnace lift, reload and Continue, die and retry
@@ -133,7 +135,7 @@ const browser = await chromium.launch({
   ...(process.env.PLAYTEST_CHROME ? { executablePath: process.env.PLAYTEST_CHROME } : { channel: 'chrome' }),
   args: ['--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
 });
-const scripts = Object.fromEntries(await Promise.all(['harness', 'campaign-bot', 'vibe', 'twotab', 'daily', 'kinds', 'props', 'checkpoint', 'lab', 'lab-sweep', 'modes', 'tactics', 'pol', 'gore'].map(async f => [f, await readFile(join(here, f + '.js'), 'utf8')])));
+const scripts = Object.fromEntries(await Promise.all(['harness', 'campaign-bot', 'vibe', 'twotab', 'daily', 'kinds', 'props', 'checkpoint', 'lab', 'lab-sweep', 'modes', 'tactics', 'pol', 'gore', 'wreck'].map(async f => [f, await readFile(join(here, f + '.js'), 'utf8')])));
 const failures = [];
 const t0 = Date.now(), secs = () => ((Date.now() - t0) / 1000).toFixed(0) + 's';
 const lost = [];                                                     // campaigns that lost or stalled, allowed by --min-wins
@@ -882,9 +884,13 @@ try {
     const page = await open(ctx, ['pol']);
     return (await page.evaluate(() => PL.check())).fails;
   });
-  await check('the gore layer shows a hit, a kill, a burst corpse, a blast, a broken tile, a chipped wall, a kill-cam, a hurt player, wet boots and your death, and draws no seeded random number', async ctx => {
+  await check('the gore layer shows a hit, a kill, a headshot, the trail off a hurt foe, a shot and a burst corpse, a blast, a broken tile, a chipped wall, a kill-cam, a hurt player, wet boots and your death, and draws no seeded random number', async ctx => {
     const page = await open(ctx, ['gore']);
     return (await page.evaluate(() => GO.check())).fails;
+  });
+  await check('a burst body throws more chunks, a blast hits tiles harder and reaches drums further, and a fast chunk hurts a foe once', async ctx => {
+    const page = await open(ctx, ['wreck']);
+    return (await page.evaluate(() => WK.check())).fails;
   });
   await check('flying bosses close in over the Wrecking Yard ball without being hit, and the ball alone breaks no Overseer node', async ctx => {
     const page = await open(ctx, []);

@@ -5,7 +5,9 @@
 //   - a hit (goreHit): blood out the far side of the foe
 //   - a kill (goreKill): blood, bone chips, a haze, scraps of the body, a pool that spreads, and paint on the level
 //   - a blast near a floor (goreBoom): rubble, burning debris, a scorch, a crack and a column of smoke
-//   - a corpse that bursts (goreBurst): blood and scraps
+//   - a shot corpse (hitRagdoll), a corpse that bursts (goreBurst): blood out the far side; blood and scraps
+//   - a headshot kill (goreKill): a jet off the neck
+//   - a foe under 60% health on the move (goreUpdate): a trail
 //   - a broken tile (goreTile), a bullet in a wall (goreImpact): rubble and chips
 //   - a kill-cam (goreUpdate): a geyser off the last flesh kill
 //   - losing health (goreUpdate): blood off the player
@@ -31,8 +33,8 @@ window.GO = (() => {
     const bit = (col, mode) => bits.filter(b => b.col === col && (mode === undefined || b.mode === mode)).reduce((n, b) => n + b.n, 0);
     const want = (ok, what) => { if (!ok) fails.push(`${what} (particles ${JSON.stringify(bits.map(b => [b.n, b.col.toString(16), b.mode]))}, paint ${JSON.stringify(paint)})`); else notes.push(what.split(':')[0] + ': shown'); };
     g.standStill = () => {};
-    const foe = () => {
-      const e = g.spawnEnemy('grunt', Math.floor(pb.center.x / TS) + 4, Math.floor((pb.bottom - 2) / TS));
+    const foe = (kind = 'grunt') => {
+      const e = g.spawnEnemy(kind, Math.floor(pb.center.x / TS) + 4, Math.floor((pb.bottom - 2) / TS));
       e.def = Object.assign(Object.create(e.def), { update: 'standStill' });
       T.run(1200); clear();
       return e;
@@ -62,6 +64,9 @@ e = foe();                                                         // a clean ki
       if (e.alive || !rd) fails.push('fixture: a clean kill left no corpse');
       else {
         T.run(900); clear();
+        g.hitRagdoll(rd, rd.pts[2].x, rd.pts[2].y, 1, 1, 0, 'nail');
+        want(bits.some(b => b.col === red && b.n === 5 && b.mode === 2), 'a shot corpse: want blood out its far side');
+        clear();
         const before = g.goreBits.filter(b => b.on).length;
         g.gibRagdoll(rd, 1, 0, 'blast');
         want(bit(red, 2) >= 42 && g.goreBits.filter(b => b.on).length >= Math.min(70, before + 4), 'a corpse that bursts: want blood and four scraps');
@@ -72,10 +77,20 @@ e = foe();                                                         // a clean ki
       want(bits.some(b => b.col === red && b.n === 70 && b.x === ex), 'a kill-cam: want a geyser off the last flesh kill');
       T.run(2500); clear();
 
-      const smokes = g.goreSmokes.length;
+e = foe('enforcer');                                               // a headshot kill (a grunt has no head), then a hurt foe on the move
+      const hy = e.body.top;
+      g.damageEnemy(e, 9999, 1, 0, 'bullet', true);
+      want(!e.alive && bits.some(b => b.col === red && b.n === 22 && b.y === hy), 'a headshot kill: want a jet off the neck');
+      T.run(7000); clear();
+      e = foe(); e.hp = e.def.hp * 0.2;
+      for (let i = 0; i < 90; i++) { e.body.setVelocityX(i % 30 < 15 ? 40 : -40); T.run(17); }
+      want(bits.some(b => b.col === red && b.n === 1 && b.mode === 2 && Math.abs(b.x - e.body.center.x) < 8), 'a hurt foe on the move: want a trail of blood');
+      e.alive = false; e.disableBody(true, true); T.run(300); clear();
+
+      const smokes = g.goreSmokes.length, embers = g.goreEmbers.length;
       g.boomFx(ex, ey);
-      want(bit(0x6a6f78, 1) >= 1 && bit(0xffe46a, 1) >= 1 && (paint.gorePaintScorch || 0) >= 1 && (paint.gorePaintCrack || 0) >= 1 && g.goreSmokes.length === smokes + 1,
-        'a blast near a floor: want rubble, burning debris, a scorch, a crack and a column of smoke');
+      want(bit(0x6a6f78, 1) >= 1 && bit(0xffe46a, 1) >= 1 && (paint.gorePaintScorch || 0) >= 1 && (paint.gorePaintCrack || 0) >= 1 && g.goreSmokes.length === smokes + 1 && g.goreEmbers.length > embers,
+        'a blast near a floor: want rubble, burning debris, a scorch, a crack, a column of smoke and cinders on the floor');
       T.run(2500); clear();
 
       let tile = null;                                                   // the nearest breakable tile, with the player moved beside it

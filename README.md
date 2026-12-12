@@ -274,7 +274,9 @@ star gives +5% damage with that gun. Three stars make the gun gold. The weapon w
   steal, a double jump and exploding kills.
 - When you shoot a steam pipe on a wall, it bursts into a scalding jet. Before the next wave, the plant welds it
   back on.
-- Blasts break crates, girders and gratings. Some tiles are the only way up to a solid deck. These tiles are
+- Blasts break crates, girders and gratings, and set off drums and gas cans a little beyond their own edge. A body
+  that bursts throws chunks, and one of its chunks that flies fast enough hurts a foe it hits.
+- Some tiles are the only way up to a solid deck. These tiles are
   reinforced (bolted, with a hazard edge), and they do not break.
 - Fast kills chain into DOUBLE KILL, TRIPLE and up to MASSACRE.
 - Foes fight as squads. They aim where you are going, so change direction to make them miss. Grunts climb to your

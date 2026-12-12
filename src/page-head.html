@@ -301,7 +301,7 @@
                           10+ tiles wrecked inside 2.5 s: CHAOS!
     Breakable terrain ... crates 55 HP (fall if nothing is under them), girders 80 HP, gratings 30 HP.
                           Girders/gratings hang from their anchors (original ends or anything bolted to
-                          solid metal) and drop anything more than 3 tiles out. Blasts (x(1.15 - d/R)),
+                          solid metal) and drop anything more than 3 tiles out. Blasts (x1.5, x(1.15 - d/R)),
                           bullets 3-5, saw ricochets 14, kicks 18, rails punch through 3 tiles, the
                           rammer bulldozes, boss slams cave things in. Falling blocks crush for 80.
                           Outside the Lab, the few that are the only way up to a solid deck are reinforced
@@ -315,6 +315,10 @@
                           kills leave a headless body that spurts). Corpses take hits, kicks, fire, saws,
                           rails and blasts and burst into gibs at 35-55 corpse HP. Max 10, oldest fade.
                           Rockets, grenades, big overkill, point-blank shotgun and the heavy still gib.
+    Wreckage ............ a burst body throws 1.4x the chunks (280 on screen at most). A chunk of a body moving faster
+                          than 300 px/s, 0.12 s or more into its flight, does 3 to a foe it hits, once, and a
+                          foe takes that at most every 0.5 s. A blast reaches drums and gas cans 16 px
+                          further.
     Headshots ........... x2 damage on humanoid heads (top quarter of the body); headshot kills pop the head
     Enemy HP ............ Grunt 45 (4 nails / 1-2 blasts / 1 grenade / 1 rocket)
                           Drone 30 (3 nails / 1 blast / 1 grenade / 1 rocket)
@@ -388,7 +392,7 @@
                           them (bubble flashes). Kill it and the shields drop.
     Juggernaut 420 HP ... mini-boss with its own health bar: 0.65 s spin-up (laser tell), then a 1.8 s minigun
                           sweep (12 rounds/s, 3 dmg) that lags behind you. Armour cracks off at 66% / 33%,
-                          each stage faster.
+                          each stage faster. After 3 s without sight of you it steps off its ledge to look.
     Cloaker 45 HP ....... phase-cloaked assassin (6% visible + two cyan eyes); within 64 px it flickers in for
                           0.35 s, lunges (20 dmg) and fades out to reposition. Any hit reveals it for 1.5 s.
     Pyro 60 HP .......... fireproof firebomber: 0.5 s windup, lobs a bottle that bursts into a 4 s fire patch

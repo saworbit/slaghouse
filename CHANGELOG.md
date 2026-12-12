@@ -7,6 +7,17 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Added
 
+- **More wreckage in play.** A body that bursts throws 1.4 times the chunks, and up to 280 lie about at once, up
+  from 180. A chunk of a body moving faster than 300 px/s hurts a foe it hits for 3, once, 0.12 s or more into its
+  flight; a foe takes that at most every 0.5 s. Scenery debris does not, and a chunk the tractor throws keeps its own 10. A blast hits crates, girders
+  and gratings 1.5 times as hard, and reaches drums and gas cans 16 px further, so chains run longer. The values
+  are in `TUNE.DEBRIS`. A Juggernaut that has lost sight of you for 3 seconds now steps off its ledge to look for
+  you, whatever the drop: a blast could leave one on a grating with nothing under its edge, where it stood for good. `dev/playtest/wreck.js` checks the chunk count, the tile damage, the reach to a
+  drum and the chunk's hit; it does not check the 0.12 s, the tractor's chunk, the gas cans or the 280.
+- **More gore again**, cosmetic like the first round. A kill throws more the longer your chain (8% a kill, up to
+  ten) and 40% more when a blast did it. A headshot kill jets off the neck. A corpse sprays out the far side when
+  you shoot it. A foe under 60% health leaves a trail as it moves, blood or oil. A blast leaves cinders
+  smouldering on the floor for 2 to 4.5 seconds.
 - **More gore, more wreckage**, all of it cosmetic and outside the seeded random numbers. A hit sprays blood out the
   far side of a foe. A kill throws more than twice the blood, scraps of the body that bounce and smear what they
   hit, bone chips and a red haze. It leaves a pool that spreads over two seconds, streaks that run down the walls

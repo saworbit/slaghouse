@@ -136,6 +136,11 @@ const TUNE = {
   TURRET:  { fireCd: 1.3, tellMs: 300, speed: 300, dmg: 6 },
   DUELIST: { windupMs: 300, comboMs: 170, lunge: 300 },
   VOLATILE:{ radius: 40, maxDamage: 35, minDamage: 10, selfDamage: 0, push: 220, maxRise: 300, tileDamage: 15 },
+  // ---- wreckage round ----
+  // gibs: how many more chunks a burst body throws. tile: how much harder a blast hits breakable tiles. chain: how
+  // much further (px) a blast reaches drums and gas cans. shrapnel: what a chunk of a body thrown faster than `speed` px/s does
+  // to a foe it hits (speed is |vx| + |vy| just before), once per chunk, at most once per foe every `gap` ms, and not in its first `arm` s of flight.
+  DEBRIS:  { gibs: 1.4, tile: 1.5, chain: 16, shrapnel: 3, speed: 300, arm: 0.12, gap: 500 },
   WALL:    { slide: 90, reach: 3, climbX: 55, jumpX: 110, crossX: 160, jumpK: 1.07, grace: 160, lock: 45 },
   // ---- ironclad round ----
   FLARE:   { cooldown: 700, speed: 330, burn: 6, dps: 10, igniteR: 22, lightR: 90, max: 4 },
