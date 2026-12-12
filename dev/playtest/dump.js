@@ -8,9 +8,16 @@
 //   - kill/<how>: what killEnemy does straight away and over the next 2.5 s of the scene clock's timers, killed a
 //     dozen ways: BUS events, timers, gib, light, blast, spawn, fx, shake and hit stop calls, random draws and the
 //     state it leaves
+//   - act/<where>: the kind aggroed at a fixed distance from a still player on open floor, its update stepped for a
+//     few seconds (#217): every enemy bullet, bolt and projectile it fires, with texture, body size, velocity, life,
+//     dmg, snipe and keg, each hit on the player, blast and foe it brings in, the frame each came on, random draws,
+//     and the fields it ends with. Walkers stand 7 tiles off, fliers the same and 4 tiles up, and bosses and
+//     mini-bosses 13 tiles off for twice as long
 // What makes it repeat between page loads: the loop clock is pinned before T.boot, sound is muted, Math.random is
-// seeded before each spawn and each step, the scene clock is pinned after T.setup, Date.now follows the loop clock,
-// and after a kill only the scene clock's timers fire (g.time.preUpdate and g.time.update), never full T.run steps.
+// seeded before each spawn and each step, and so is the cosmetic stream where the build can (fxRandom.seed; the title
+// screen draws from it for as long as the page took to load), the scene clock is pinned after T.setup, Date.now
+// follows the loop clock, and after a kill only the scene clock's timers fire (g.time.preUpdate and g.time.update),
+// never full T.run steps. An act case does take full steps, with both random streams seeded by its name.
 // State still carries from one kind to the next, so both sides must get the same list in the same order.
 window.KD = (() => {
   const KD = {};
@@ -18,7 +25,8 @@ window.KD = (() => {
   const r1 = v => typeof v === 'number' ? Math.round(v * 10) / 10 : v;
   const hash = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return x >>> 0; };
   const counted = seed => { const r = seeded(seed); const f = () => { f.n++; return r(); }; f.n = 0; return f; };
-  const reseed = key => (Math.random = counted(hash(key)));             // seeded by the case's name, so adding a case moves no other
+  // seeded by the case's name, so adding a case moves no other; the cosmetic stream too, in builds that can (#217)
+  const reseed = key => { if (fxRandom.seed) fxRandom.seed(hash('fx ' + key)); return (Math.random = counted(hash(key))); };
   const isImg = v => v && typeof v === 'object' && v.scene && (v.texture || v.commandBuffer);
   const img = o => o ? [o.texture && o.texture.key, o.frame && o.frame.name, o.x, o.y, o.rotation, o.scaleX, o.scaleY, o.alpha, o.flipX, o.flipY,
     o.visible, o.depth, o.tintTopLeft, o.originX, o.originY, o.blendMode].map(r3).join(',') : '-';
@@ -140,9 +148,53 @@ window.KD = (() => {
     return log;
   });
 
+  // Open floor for an act case: the lowest 18 cells in a row with solid floor under each and no wall in the 6 rows
+  // over it. The crates, girders and gratings in that box are cleared away, reinforced ones too. The player stands
+  // 2 cells in and the foe further along it.
+  const openFloor = g => {
+    for (let ty = g.grid.length - 2; ty > 7; ty--) for (let tx = 2, run = 0; tx < MAP_W - 2; tx++) {
+      let clear = g.grid[ty + 1][tx] === '#';
+      for (let up = 0; up < 6 && clear; up++) clear = g.grid[ty - up][tx] !== '#';
+      run = clear ? run + 1 : 0;
+      if (run < 18) continue;
+      for (let x = tx - 17; x <= tx; x++) for (let up = 0; up < 6; up++) { g.grid[ty - up][x] = '.'; g.hardTiles.delete((ty - up) * MAP_W + x); }
+      g.breakDirty = true; g.rebuildNav();
+      return { tx: tx - 17, ty };
+    }
+    return null;
+  };
+  const shot = (o, extra) => [o.texture.key, `${o.body.width}x${o.body.height}`, `v ${r1(o.body.velocity.x)},${r1(o.body.velocity.y)}`, `life ${r3(o.life)}`, ...extra].join(' ');
+  const actCase = kind => guard(() => {
+    const g = stage(), D = ENEMY[kind], big = D.boss || D.miniBoss, spot = openFloor(g), log = [];
+    if (!spot) return ['no open floor in the stage'];
+    T.tp(spot.tx + 2, spot.ty); g.player.body.setVelocity(0, 0); g.hp = 1e6;   // a still player that the run can't kill
+    reseed(`act ${kind}`);
+    const e = g.spawnEnemy(kind, spot.tx + 2 + (big ? 13 : 7), spot.ty - (D.flier ? 4 : 0));
+    e.aggro = true; e.aggroT = 99;
+    let frame = 0;
+    const undo = [
+      wrap(g, 'hurtPlayer', '', log), wrap(g, 'explode', '', log), wrap(g, 'spawnEnemy', '', log),
+    ].map((f, i) => { const name = ['hurtPlayer', 'explode', 'spawnEnemy'][i], w = g[name]; g[name] = function (...a) { const n = log.length, r = w.apply(this, a); log[n] = `@${frame} ${['hurt', 'blast', 'spawn'][i]}${log[n]}`; return r; }; return f; });
+    try {
+      for (; frame < (big ? 480 : 240) && e.alive; frame++) {
+        T.run(16.667);                                                  // a whole frame: a walker has to land before it fights
+        // what it fired this frame; each is put away at once, so a pool never runs dry and nothing is logged twice
+        for (const b of g.ebulletList) if (b.active) { log.push(`@${frame} ebullet ${shot(b, [`dmg ${r3(b.dmg)}`, `snipe ${!!b.snipe}`, `keg ${b.keg ? 'yes' : 'no'}`])}`); b.disableBody(true, true); }
+        for (const b of g.boltList) if (b.active) { log.push(`@${frame} bolt ${shot(b, [])}`); b.disableBody(true, true); }
+        for (const p of g.eprojList) if (p.active) { log.push(`@${frame} eproj ${p.pk} ${shot(p, [])}`); p.disableBody(true, true); if (p.glow) p.glow.setVisible(false); }
+      }
+    } catch (err) { log.push(`@${frame} threw ` + String(err.message).split('\n')[0]); }
+    finally { for (const name of ['hurtPlayer', 'explode', 'spawnEnemy']) delete g[name]; }
+    log.push(`random draws ${Math.random.n}`, `frames ${frame}`, ...fields(e));
+    let i = 0;
+    for (const o of g.enemies.getChildren()) if (o !== e && o.alive) log.push(`${o.kind}#${i++} at ${Math.round(o.x)},${Math.round(o.y)} ai ${o.ai} hp ${r1(o.hp)}`);
+    return log;
+  });
+
   // kinds this build doesn't have come back as null; errors land in the case that threw, plus T.errs under 'errors'
   KD.run = (kinds = KD.kinds(), states = KD.states()) => {
     fresh(); RUNMODE = 'campaign'; T.boot();
+    if (fxRandom.seed) fxRandom.seed(1);
     Date.now = () => 1.7e12 + game.loop.now;
     const out = {};
     for (const kind of kinds) {
@@ -152,6 +204,7 @@ window.KD = (() => {
       for (const where of ['campaign', 'endless', 'lab']) res['spawn/' + where] = spawnCase(kind, where);
       drawCases(kind, states, res);
       for (const how of Object.keys(KILLS)) if (!KILLS[how].skip || !KILLS[how].skip(kind)) res['kill/' + how] = killCase(kind, how);
+      res['act/floor'] = actCase(kind);
       if (T.errs.length) res.errors = T.errs.slice();
       out[kind] = res;
     }
