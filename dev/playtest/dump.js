@@ -172,9 +172,8 @@ window.KD = (() => {
     const e = g.spawnEnemy(kind, spot.tx + 2 + (big ? 13 : 7), spot.ty - (D.flier ? 4 : 0));
     e.aggro = true; e.aggroT = 99;
     let frame = 0;
-    const undo = [
-      wrap(g, 'hurtPlayer', '', log), wrap(g, 'explode', '', log), wrap(g, 'spawnEnemy', '', log),
-    ].map((f, i) => { const name = ['hurtPlayer', 'explode', 'spawnEnemy'][i], w = g[name]; g[name] = function (...a) { const n = log.length, r = w.apply(this, a); log[n] = `@${frame} ${['hurt', 'blast', 'spawn'][i]}${log[n]}`; return r; }; return f; });
+    const at = { push: line => log.push(`@${frame} ${line}`) };          // each call logged with the frame it came on
+    const undo = [wrap(g, 'hurtPlayer', 'hurt', at), wrap(g, 'explode', 'blast', at), wrap(g, 'spawnEnemy', 'spawn', at)];
     try {
       for (; frame < (big ? 480 : 240) && e.alive; frame++) {
         T.run(16.667);                                                  // a whole frame: a walker has to land before it fights
@@ -184,7 +183,7 @@ window.KD = (() => {
         for (const p of g.eprojList) if (p.active) { log.push(`@${frame} eproj ${p.pk} ${shot(p, [])}`); p.disableBody(true, true); if (p.glow) p.glow.setVisible(false); }
       }
     } catch (err) { log.push(`@${frame} threw ` + String(err.message).split('\n')[0]); }
-    finally { for (const name of ['hurtPlayer', 'explode', 'spawnEnemy']) delete g[name]; }
+    finally { for (const f of undo) f(); }
     log.push(`random draws ${Math.random.n}`, `frames ${frame}`, ...fields(e));
     let i = 0;
     for (const o of g.enemies.getChildren()) if (o !== e && o.alive) log.push(`${o.kind}#${i++} at ${Math.round(o.x)},${Math.round(o.y)} ai ${o.ai} hp ${r1(o.hp)}`);

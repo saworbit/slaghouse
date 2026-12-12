@@ -7,6 +7,12 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Added
 
+- `compare.mjs` now watches what each kind does, not only how it spawns, draws and dies (#217). A new `act` case
+  aggroes the kind 7 tiles from a still player on a cleared floor and runs the game for 4 seconds (8 for a boss or
+  mini-boss, from 13 tiles), listing every enemy bullet, bolt and projectile with its frame, texture, body size,
+  velocity and life, and each hit, blast and summon. Shrinking the Sniper's bullet from 4 px to 3 is reported as one
+  line on one kind. `fxRandom.seed(n)` restarts the cosmetic stream, and the dump seeds it per case, which stops the
+  pylon and the Conductor from differing between two loads of the same build. A full run takes about 50 seconds.
 - A static check that every AAC clip in `sfx_bank_aac.js` and `music_bank_aac.js` carries the MP4 edit list that skips
   AAC's encoder priming, so a one-shot starts on time where Ogg Opus won't decode. It also checks that the priming
   (1024 samples, 21 ms) is shorter than each looping track's 100 ms pad, so a decoder that ignored the edit list still
