@@ -234,6 +234,12 @@ try {
     await page.keyboard.press('Escape');
     await panel.waitFor({ state: 'hidden' });
     await wait('resume on Escape', () => !SlagLab.snapshot()?.paused);
+    // Open and close inside one frame: the scene's pause is still queued when the panel closes (#228)
+    await page.evaluate(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F2' }));
+      document.getElementById('lab-panel').dispatchEvent(new Event('cancel', { cancelable: true }));
+    });
+    await wait('resume when the panel closes in the frame it opened', () => !document.getElementById('lab-panel').open && !SlagLab.snapshot()?.paused && !game.scene.getScene('Game').sys.isPaused());
     await page.keyboard.press('F2');
     await panel.getByLabel('Room', { exact: true }).selectOption('breakables');
     await panel.getByRole('button', { name: 'Deploy room' }).click();
@@ -1109,7 +1115,8 @@ try {
     return fails;
   });
   const legacyName = 'legacy campaign checkpoint keeps its equipped weapon', damagedName = what => `damaged campaign save (${what}) falls back to New Campaign`;
-  const usesSave = [legacyName, ...['weapon out of range', 'arena with no act', 'unknown perk'].map(damagedName)].some(wanted);
+  const fromSave = [legacyName, ...['weapon out of range', 'arena with no act', 'unknown perk'].map(damagedName)];   // built from the save below
+  const usesSave = fromSave.some(wanted);
   await check('campaign checkpoint: save, reload, Continue, die, retry the act', async ctx => {
     let page = await open(ctx, ['checkpoint']);
     const s = await page.evaluate(() => CP.save());
@@ -1139,7 +1146,7 @@ try {
       return (await page.evaluate(() => CP.legacy())).fails;
     });
     damaged['unknown perk'] = JSON.stringify({ ...c, checkpoint: { ...c.checkpoint, perks: { ...c.checkpoint.perks, nope: true } } });
-  }
+  } else skipped += fromSave.length;                                   // no save to build them from: still part of the total (#234)
   for (const [what, payload] of Object.entries(damaged)) {
     await check(damagedName(what), async ctx => {
       let page = await open(ctx, []);
