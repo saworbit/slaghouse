@@ -191,7 +191,7 @@ behaviour.
 The cosmetic layer picks up a new kind by its AI state names (`polFoes` in `src/game.js`): `windup`, `wind` or `tell`
 glints as it starts, and `lunge`, `leap`, `dash`, `bash`, `dive` or `charge` leaves afterimages while it moves fast.
 A kind with 40 HP or more shows it once it is under 35%: sparks and smoke if its record says `mech`, embers if
-`molten`, blood otherwise.
+`molten`, blood otherwise. `dev/playtest/pol.js` checks that each effect still shows.
 
 A full boss sets `boss: true` and a mini-boss `miniBoss: true`. Every shared rule reads those flags, never the kind
 (#177): neither is made an elite, doubled by SWARM, made to panic when it burns, frozen by stasis, hasted by an
