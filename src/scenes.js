@@ -182,7 +182,7 @@ class TitleScene extends Phaser.Scene {
     this.armLife = new PixelLabel(this, 480, 490, 'title_arl', { maxChars: 60, scale: 1, color: '#c8a0ff', originY: 0.5 }).setDepth(21);
     this.armCount = new PixelLabel(this, 480, 96, 'title_arc', { maxChars: 28, scale: 2, color: '#8f9bab', shadow: sh, originY: 0.5 }).setDepth(21);
     this.mutDesc = new PixelLabel(this, 480, 482, 'title_mutd', { maxChars: 44, scale: 2, color: '#c8a0ff', shadow: sh, originY: 0.5 }).setDepth(21);
-    this.optLbls = OPTION_ITEMS.map(({ id }, i) => new PixelLabel(this, 480, 124 + i * 34, 'title_op_' + id, { maxChars: 28, scale: 3, color: '#c6ced8', shadow: sh, originY: 0.5 }).setDepth(21));
+    this.optLbls = OPTION_ITEMS.map(({ id }, i) => new PixelLabel(this, 480, 120 + i * 32, 'title_op_' + id, { maxChars: 28, scale: 3, color: '#c6ced8', shadow: sh, originY: 0.5 }).setDepth(21));
     this.keyRows = [...BIND_ROWS, ...PAD_ROWS.map(([id, label]) => ['pad.' + id, 'PAD ' + label]), ['reset', 'RESET ALL TO DEFAULTS'], ['back', 'BACK']];
     this.keyLbls = Array.from({ length: 12 }, (_, j) => new PixelLabel(this, 480, 106 + j * 29, 'title_key' + j, { maxChars: 44, scale: 2.5, color: '#8f9bab', shadow: sh, originY: 0.5 }).setDepth(21));
     this.keyNote = new PixelLabel(this, 480, 470, 'title_keyn', { maxChars: 64, scale: 1.75, color: '#ffb347', shadow: sh, originY: 0.5 }).setDepth(21);
@@ -325,6 +325,7 @@ class TitleScene extends Phaser.Scene {
         else if (OPTION_ITEMS[this.subSel].step) { const key = OPTION_ITEMS[this.subSel].step; if (key !== 'shake' && Sfx.muted) Sfx.toggleMute(); let v = Math.round(OPTS[key] * 4) + (a === 'ok' ? -1 : dir); if (a === 'ok' && v < 0) v = 4; OPTS[key] = clamp(v, 0, 4) / 4; saveOpt(key); if (key !== 'shake') Sfx.applyVolume(); Sfx.ui(); }
         else if (id === 'postfx') { POSTFX.on = !POSTFX.on; try { localStorage.setItem('slaghouse.postfx', POSTFX.on ? '1' : '0'); } catch (err) { /* private mode */ } Sfx.ui(); }
         else if (id === 'flash') { OPTS.flash = OPTS.flash ? 0 : 1; saveOpt('flash'); Sfx.ui(); }
+        else if (id === 'gore') { OPTS.gore = (OPTS.gore + (a === 'left' ? 2 : 1)) % 3; saveOpt('gore'); Sfx.ui(); }
         else if (id === 'mut') { OPTS.mut = (OPTS.mut + (a === 'left' ? -1 : 1) + MUTATORS.length) % MUTATORS.length; saveOpt('mut'); Sfx.ui(); }
         else if (a === 'ok' && id === 'controls') { Sfx.ui(); this.showSub('controls'); return; }
         else if (a === 'ok' && id === 'keys') { Sfx.ui(); this.showSub('keys'); return; }
@@ -421,7 +422,7 @@ class TitleScene extends Phaser.Scene {
       return;
     }
     if (this.sub === 'options') {
-      const i = this.optLbls.findIndex(o => Math.abs(p.y - o.y) < 17 && Math.abs(p.x - 480) < 220);
+      const i = this.optLbls.findIndex(o => Math.abs(p.y - o.y) < 16 && Math.abs(p.x - 480) < 220);
       if (i >= 0 && i !== this.subSel) { this.subSel = i; this.refreshSub(); }
       if (click && i >= 0) { const id = OPTION_ITEMS[i].id; this.subKey(id === 'controls' || id === 'keys' || id === 'back' ? 'ok' : p.x < 480 ? 'left' : 'right'); }
       return;

@@ -7,6 +7,14 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Added
 
+- **Weapons kill their own way**, cosmetic like the rest of the gore. Shot fans blood out the back and takes limbs.
+  Blades open a foe across the cut. A rail, stake, drill or prism jets through to the wall behind and marks it. A
+  kick, a stomp or a crusher spreads it along the floor. A blast sends eight jets to the walls. Fire and the lance
+  leave ash, cinders and a scorch; current leaves sparks and smoke; cold leaves shards; acid and gas leave green
+  sludge that pools. Those four spill no blood. Flesh only: machines and slag die as before.
+- **OPTIONS > GORE**: LESS, NORMAL or MORE, remembered. LESS turns the gore layer off and keeps the blood and
+  chunks the fight itself throws. MORE is 1.7 times the layer's blood, half again the scraps and wider pools. It is
+  on the title's OPTIONS page only; the pause menu has no row to spare.
 - **More wreckage in play.** A body that bursts throws 1.4 times the chunks, and up to 280 lie about at once, up
   from 180. A chunk of a body moving faster than 300 px/s hurts a foe it hits for 3, once, 0.12 s or more into its
   flight; a foe takes that at most every 0.5 s. Scenery debris does not, and a chunk the tractor throws keeps its own 10. A blast hits crates, girders

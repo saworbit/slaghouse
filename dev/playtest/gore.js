@@ -10,6 +10,9 @@
 //   - a foe under 60% health on the move (goreUpdate): a trail
 //   - a broken tile (goreTile), a bullet in a wall (goreImpact): rubble and chips
 //   - a kill-cam (goreUpdate): a geyser off the last flesh kill
+//   - each weapon's own kill (goreStyle): a fan, a cut, a jet and a wall mark, a floor spray, eight jets; ash, sparks,
+//     shards or sludge with no blood
+//   - OPTIONS, GORE: LESS adds nothing, MORE adds 1.7 times the blood and more scraps
 //   - losing health (goreUpdate): blood off the player
 //   - standing in a fresh pool (goreUpdate): wet boots
 //   - the player's death (goreUpdate): blood and scraps
@@ -27,7 +30,7 @@ window.GO = (() => {
     T.tp(Math.floor(pb.center.x / TS), Math.floor((pb.bottom - 2) / TS)); pb.setVelocity(0, 0); T.run(200);
     let bits = [], paint = {};
     const emit = g.cfx.emit, names = ['gorePaintDrop', 'gorePaintSplat', 'gorePaintScorch', 'gorePaintCrack'], orig = {};
-    g.cfx.emit = function (x, y, o) { bits.push({ x, y, n: o.n, col: o.cols[0], mode: o.mode || 0 }); return emit.call(this, x, y, o); };
+    g.cfx.emit = function (x, y, o) { bits.push({ x, y, n: o.n, col: o.cols[0], mode: o.mode || 0, sp: o.speed[1] }); return emit.call(this, x, y, o); };
     for (const n of names) { orig[n] = g[n]; g[n] = function (...a) { paint[n] = (paint[n] || 0) + 1; return orig[n].apply(this, a); }; }
     const clear = () => { bits = []; paint = {}; };
     const bit = (col, mode) => bits.filter(b => b.col === col && (mode === undefined || b.mode === mode)).reduce((n, b) => n + b.n, 0);
@@ -117,13 +120,41 @@ e = foe('enforcer');                                               // a headshot
       g.goreWet = 0; g.goreStain(pb.center.x, pb.bottom, 6); T.run(120);
       want(g.goreWet === 1, 'standing in a fresh pool: want wet boots');
 
+      e = foe();                                                         // each weapon's own kill, by its mark: a colour, or the top speed of its spray
+      {
+        const x = e.body.center.x, y = e.body.center.y, kill = src => { clear(); g.combo = 0; g.goreKill(e, x, y, 1, 0, src, false); };
+        const sp = v => bits.some(b => b.col === red && b.mode === 2 && b.sp === v), noBlood = () => bit(red, 2) === 0;
+        kill('pellet'); want(sp(620) && sp(360), 'a shotgun kill: want a wide fan out the back on top of the usual blood');
+        kill('saw'); want(bits.filter(b => b.col === red && b.sp === 600).length === 2, 'a blade kill: want it open both ways across the cut');
+        const splats = () => paint.gorePaintSplat || 0;
+        kill('rail'); want(sp(900) && splats() >= 1, 'a kill that runs it through: want a thin jet and a mark on the wall behind');
+        kill('kick'); want(bits.filter(b => b.col === red && b.sp === 520).length === 2, 'a kick or crush kill: want it out along the floor both ways');
+        kill('rocket'); want(bits.filter(b => b.col === red && b.sp === 760).length === 8, 'a blast kill: want eight jets');
+        kill('flame'); want(noBlood() && bit(0x3a3632, 0) >= 6 && (paint.gorePaintScorch || 0) >= 1, 'a fire kill: want ash and a scorch and no blood');
+        kill('arc'); want(noBlood() && bit(0xd8f0ff, 1) >= 6, 'a current kill: want sparks and no blood');
+        kill('cryo'); want(noBlood() && bit(0xe8f6ff, 1) >= 8, 'a cold kill: want shards and no blood');
+        const pools = g.gorePools.length;
+        kill('acid'); want(noBlood() && bit(0x6ad020, 2) >= 8 && g.gorePools.length > pools && g.gorePools[g.gorePools.length - 1].rgb === '90,190,30', 'an acid kill: want green sludge, a green pool and no blood');
+        T.run(3000);
+
+        const was = OPTS.gore, count = lvl => { OPTS.gore = lvl; for (const q of g.goreBits) { q.on = false; q.setVisible(false); } kill('bullet'); return [bit(red, 2), g.goreBits.filter(q => q.on).length]; };   // OPTIONS, GORE
+        try {
+          const less = count(0), norm = count(1), more = count(2);
+          want(less[0] === 0 && less[1] === 0, `GORE LESS: want none of the layer's blood or scraps on a kill, got ${less}`);
+          want(more[0] >= norm[0] * 1.6 && more[1] > norm[1], `GORE MORE: want 1.7 times the blood and more scraps than NORMAL (${norm}), got ${more}`);
+          OPTS.gore = 0; clear(); g.goreBoom(x, y, 1); g.goreTile(x, y, 'x'); g.goreImpact(x, y + 8, -Math.PI / 2);
+          want(bits.length === 0, 'GORE LESS: want no rubble, chips or smoke from the layer');
+        } finally { OPTS.gore = was; }
+        T.run(3000); clear();
+      }
+
       const r0 = Math.random; let draws = 0;
-      e = foe();
       Math.random = () => { draws++; return r0(); };
       try {
         const x = e.body.center.x, y = e.body.center.y;
         g.goreHit(e, 1, 0, 'rail', 40); g.goreKill(e, x, y, 1, 0, 'bullet', false); g.goreKill(e, x, y, 0, 0, 'bullet', true);
         for (const m of [{ mech: true }, { molten: true }, { tiny: true }]) { const d = e.def; e.def = Object.assign(Object.create(d), m); e.goreT = 0; g.goreHit(e, 1, 0, 'bullet', 5); g.goreKill(e, x, y, 1, 0, 'bullet', false); e.def = d; }
+        for (const src in g.goreKinds) g.goreKill(e, x, y, 1, 0.3, src, false);
         g.goreBurst(x, y, 1, 0); g.goreBoom(x, y, 1); g.goreBoom(x, y, 1.4, 'void'); g.goreTile(x, y, 'x'); g.goreImpact(x, y + 8, -Math.PI / 2); g.goreProp({ x, y });
         g.goreCam = -1;
         const upd = g.update; g.update = () => {};                        // step the gore layer and its particles alone: the game itself draws Math.random every frame
