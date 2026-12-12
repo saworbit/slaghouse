@@ -27,6 +27,8 @@
 //   - the campaign bot against a crate stack its rail can't clear: it marks the spot blind and moves (#218)
 //   - the campaign bot at a burning patch on its route, and under a Slag Wyrm that skims or breaches: it waits at
 //     the fire's edge and the Wyrm's head misses it (#232)
+//   - the campaign bot firing at a foe in plain sight that takes no harm: it gives the spot up and moves (#239)
+//   - a Welder's turret left up when the last counted foe falls: it falls a moment later (#240)
 // Any page error or console error fails the run too. Exits 1 and names each failure.
 //   npm ci --prefix dev/playtest        (once: installs playwright-core, no browser download)
 //   node dev/playtest/run.mjs           (all checks, then eight Normal campaigns; seven must win)
@@ -1095,6 +1097,51 @@ try {
       if (!near) fails.push('fixture: the bot never came up to the burning patch while it burned');
       if (burns.length) fails.push(`the bot took ${burns.length} hit(s) on its way through burning ground: ${burns.join(', ')}`);
       if (hurt === null) fails.push(`the grunt took no damage in 12 s (bot at ${c.x},${c.y})`);
+      return [...fails, ...T.errs];
+    });
+  });
+  await check('a campaign bot leaves a spot where its shots at a foe in plain sight do no harm (#239)', async ctx => {
+    const page = await open(ctx, ['campaign-bot']);
+    await page.evaluate(src => { window.bareFloor = (0, eval)(src); }, `(${bareFloor})`);
+    return page.evaluate(() => {
+      const g = bareFloor(false), fails = [];
+      const foe = g.spawnEnemy('grunt', 20, 24);
+      g.standStill = () => {}; foe.def = Object.assign(Object.create(foe.def), { update: 'standStill' });   // it neither moves nor shoots
+      const damageEnemy = g.damageEnemy;
+      g.damageEnemy = function (e, ...a) { return e === foe ? false : damageEnemy.call(this, e, ...a); };   // every shot at it is wasted
+      T.run(1200); T.tp(6, 24); T.run(100);
+      const drive = campaignBot();
+      let parked = null, marked = null, left = null, c;
+      for (let i = 0; i < 1200 && left === null; i++) {
+        c = drive(g); T.run(17);
+        const t = i * 17 / 1000, clear = g.los(g.player.x, g.player.y - 2, foe.body.center.x, foe.body.center.y);
+        if (!marked && c.blindSpots) marked = { t, x: c.x, clear };
+        else if (!marked && clear && c.move === 0 && c.grounded) parked ??= t;
+        if (marked && Math.abs(c.x - marked.x) > 40) left = t;
+      }
+      T.trig(false);
+      if (parked === null) fails.push('fixture: the bot never stood still with a clear line to the grunt');
+      if (!marked) fails.push(`the bot never gave up its spot in 20 s of shots that did no harm (at ${c.x},${c.y})`);
+      else if (!marked.clear) fails.push('fixture: the bot had no clear line when it gave up the spot, so this was the old rule');
+      else if (left === null) fails.push(`the bot marked its spot at ${marked.t.toFixed(1)} s and never left it`);
+      return [...fails, ...T.errs];
+    });
+  });
+  await check("a Welder's turret is gone a second after the last counted foe falls (#240)", async ctx => {
+    const page = await open(ctx, []);
+    await page.evaluate(src => { window.bareFloor = (0, eval)(src); }, `(${bareFloor})`);
+    return page.evaluate(() => {
+      const g = bareFloor(false), fails = [];
+      T.tp(4, 24);
+      const welder = g.spawnEnemy('welder', 30, 24), turret = g.spawnEnemy('turret', 33, 24);
+      Object.assign(turret, { summoned: true, owner: welder, aggro: true }); welder.turrets.push(turret);   // as updateWelder builds one
+      T.run(200);
+      g.damageEnemy(welder, 999, 0, -1, 'crush');
+      if (welder.alive) return ['fixture: the welder survived'];
+      if (g.enemiesLeft !== 0) return [`fixture: ${g.enemiesLeft} counted foe(s) left after the welder fell`];
+      if (!turret.alive) fails.push('fixture: the turret fell with the welder, not after the wave ended');
+      T.run(1000);
+      if (turret.alive) fails.push(`the turret was still up a second after the last counted foe fell (${Math.ceil(turret.hp)} HP)`);
       return [...fails, ...T.errs];
     });
   });
