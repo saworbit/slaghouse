@@ -7,6 +7,19 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Added
 
+- Three play-test checks for the campaign bot's fire edge and Slag Wyrm rules, which only seeded campaigns exercised.
+  With a burning patch between the bot and a grunt, it must wait at the edge without a burn and then hurt the grunt.
+  With a Slag Wyrm made to skim along its floor, and one made to breach under it, the head must miss it. Each fails
+  with its rule taken out of `campaign-bot.js` (#232).
+- A play-test check that the cosmetic layer still shows its effects. `dev/playtest/pol.js` wraps `polMark` and
+  `cfx.emit` and looks for each effect's own marks and particles after a hit, a kill, a wind-up, a blast near a
+  floor, a foe under 35% health, a fifth chained kill, a weapon swap and a long fall. Removing any one call fails
+  it (#230).
+- `compare.mjs` has two more act cases, for the 27 kinds that fired nothing at a player 7 tiles off. `act/mate` puts
+  a hurt grunt beside the kind and lists each change to its health and the fields it ends with, so a heal, shield or
+  buff shows. `act/close` starts the kind 2 tiles from the player for 5 seconds, so a touch or a leap lands. A change
+  to the Mender's heal, the Leaper's leap damage or the Banner's heal is now reported. The act cases also clear the
+  girders' one-way bodies from their floor, which foes used to land on. A full run takes about a minute (#233).
 - **Foes mind the scenery.** A humanoid within 80 px of a drum that's alight runs clear of the blast and calls
   DRUM! (35 / 70 / 90% of them notice on Easy / Normal / Brutal), so a second shot that sets the drum off at once is
   the sure kill. No gunman picks a spot beside a drum or on burning ground. A squad's enforcers take turns: two

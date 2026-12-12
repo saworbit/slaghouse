@@ -12,6 +12,8 @@
 //     enforcer gets clear of a burning drum, enforcers fire in turn, gunmen close in when you're hurt and keep off
 //     drums, a grunt hops burning ground, a rocketeer holds its shot off a squadmate and an enforcer fires on the
 //     corner you ducked round
+//   - the cosmetic layer (pol.js): a hit, a kill, a wind-up, a blast, a hurt foe, a chain, a weapon swap and a long
+//     fall each still show their marks and particles (#230)
 //   - every arena's nav graph, with the player's long drops and wall climbs: each standing cell reaches the start
 //     and gets back (#125); no blast strands a deck (#188); a Gunship can cross every arena at its height (#200)
 //   - the campaign checkpoint checks (checkpoint.js): save at the Furnace lift, reload and Continue, die and retry
@@ -21,6 +23,8 @@
 //   - full VB.campaign(1500) runs (vibe.js), which must win with every wave enemy killed and no survivors; each line
 //     counts the bot's blind spots and passed-over medkits (#201)
 //   - the campaign bot against a crate stack its rail can't clear: it marks the spot blind and moves (#218)
+//   - the campaign bot at a burning patch on its route, and under a Slag Wyrm that skims or breaches: it waits at
+//     the fire's edge and the Wyrm's head misses it (#232)
 // Any page error or console error fails the run too. Exits 1 and names each failure.
 //   npm ci --prefix dev/playtest        (once: installs playwright-core, no browser download)
 //   node dev/playtest/run.mjs           (all checks, then eight Normal campaigns; seven must win)
@@ -125,7 +129,7 @@ const browser = await chromium.launch({
   ...(process.env.PLAYTEST_CHROME ? { executablePath: process.env.PLAYTEST_CHROME } : { channel: 'chrome' }),
   args: ['--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
 });
-const scripts = Object.fromEntries(await Promise.all(['harness', 'campaign-bot', 'vibe', 'twotab', 'daily', 'kinds', 'props', 'checkpoint', 'lab', 'lab-sweep', 'modes', 'tactics'].map(async f => [f, await readFile(join(here, f + '.js'), 'utf8')])));
+const scripts = Object.fromEntries(await Promise.all(['harness', 'campaign-bot', 'vibe', 'twotab', 'daily', 'kinds', 'props', 'checkpoint', 'lab', 'lab-sweep', 'modes', 'tactics', 'pol'].map(async f => [f, await readFile(join(here, f + '.js'), 'utf8')])));
 const failures = [];
 const t0 = Date.now(), secs = () => ((Date.now() - t0) / 1000).toFixed(0) + 's';
 const lost = [];                                                     // campaigns that lost or stalled, allowed by --min-wins
@@ -870,6 +874,10 @@ try {
     const page = await open(ctx, ['tactics']);
     return (await page.evaluate(() => AT.check())).fails;
   });
+  await check('the cosmetic layer shows a hit, a kill, a wind-up, a blast, a hurt foe, a chain, a weapon swap and a long fall (#230)', async ctx => {
+    const page = await open(ctx, ['pol']);
+    return (await page.evaluate(() => PL.check())).fails;
+  });
   await check('flying bosses close in over the Wrecking Yard ball without being hit, and the ball alone breaks no Overseer node', async ctx => {
     const page = await open(ctx, []);
     return page.evaluate(() => {
@@ -1044,6 +1052,77 @@ try {
       if (hurt === null) fails.push(`the grunt took no damage in 20 s (bot at ${c.x},${c.y}, ${c.blindSpots} blind spots)`);
       return [...fails, ...T.errs];
     });
+  });
+  // The bot's fire edge and Slag Wyrm rules (#215, #216) on ARENA 01's left floor, cleared of crates (#232). The Wyrm
+  // checks take the decks above it out too: with one in reach the bot gets clear of a Wyrm whether or not it reads
+  // the tell. Each check fails with its rule taken out of campaign-bot.js.
+  const bareFloor = decks => {
+    T.seed(91);
+    RUNMODE = 'campaign'; T.boot(); T.run(300);
+    const g = T.g();
+    g.time.removeAllEvents(); g.wave = 1; g.enemiesLeft = 1;
+    for (const k of g.pickups) k.taken = true;
+    for (let ty = decks ? 9 : 22; ty <= 24; ty++) for (let tx = 2; tx <= 37; tx++) if ((decks ? 'x=g' : 'x').includes(g.grid[ty][tx])) g.grid[ty][tx] = '.';
+    g.breakDirty = g.onewayDirty = true; g.rebuildNav();               // the girders' one-way bodies go with them
+    return g;
+  };
+  await check('a campaign bot waits at the edge of a burning patch on its way to a foe, then hurts the foe (#232)', async ctx => {
+    const page = await open(ctx, ['campaign-bot']);
+    await page.evaluate(src => { window.bareFloor = (0, eval)(src); }, `(${bareFloor})`);
+    return page.evaluate(() => {
+      const g = bareFloor(false), fails = [];
+      const foe = g.spawnEnemy('grunt', 34, 24), hp0 = foe.hp;
+      g.standStill = () => {}; foe.def = Object.assign(Object.create(foe.def), { update: 'standStill' });   // it neither moves nor shoots
+      T.run(1200); T.tp(4, 24); T.run(100);
+      g.spawnFirePatch(9 * TS + 8, 24 * TS);                            // 5 tiles ahead, between the bot and where it can hit the grunt from
+      const P = g.puddles.find(Q => Q.fire);
+      if (!P) return ['fixture: no fire patch on the floor'];
+      const burns = [], hurtPlayer = g.hurtPlayer;
+      g.hurtPlayer = function (...a) { const r = hurtPlayer.apply(this, a); if (r) burns.push(`${a[0]} at x ${Math.round(g.player.x)}`); return r; };
+      const drive = campaignBot(), edge = P.x - P.w / 2;
+      let near = false, hurt = null, c;
+      for (let i = 0; i < 700 && hurt === null; i++) {
+        c = drive(g); T.run(17);
+        if (g.puddles.includes(P) && g.player.x > edge - 40) near = true;
+        if (foe.hp < hp0 || !foe.alive) hurt = (i * 17 / 1000).toFixed(1);
+      }
+      if (!near) fails.push('fixture: the bot never came up to the burning patch while it burned');
+      if (burns.length) fails.push(`the bot took ${burns.length} hit(s) on its way through burning ground: ${burns.join(', ')}`);
+      if (hurt === null) fails.push(`the grunt took no damage in 12 s (bot at ${c.x},${c.y})`);
+      return [...fails, ...T.errs];
+    });
+  });
+  for (const pattern of ['skim', 'breach']) await check(`a campaign bot takes no hit from a Slag Wyrm that ${pattern === 'skim' ? 'skims along its floor' : 'breaches under it'} (#232)`, async ctx => {
+    const page = await open(ctx, ['campaign-bot']);
+    await page.evaluate(src => { window.bareFloor = (0, eval)(src); }, `(${bareFloor})`);
+    return page.evaluate(pattern => {
+      const g = bareFloor(true), fails = [];
+      T.tp(24, 24); T.run(100);
+      const e = g.spawnEnemy('wyrm', 30, 24);
+      for (let i = 0; i < 600 && e.ai !== 'under'; i++) { e.cd = 99; T.run(17); }   // buried, and held there until the tell below
+      if (e.ai !== 'under') return ['fixture: the Wyrm never went under'];
+      const hits = [], wyrmTouch = g.wyrmTouch, hurtPlayer = g.hurtPlayer;
+      let touching = false;
+      g.wyrmTouch = function (...a) { touching = true; try { return wyrmTouch.apply(this, a); } finally { touching = false; } };
+      g.hurtPlayer = function (...a) { const r = hurtPlayer.apply(this, a); if (r && touching) hits.push(`${a[0]} at x ${Math.round(g.player.x)}`); return r; };
+      e.ux = g.player.body.center.x;
+      const random = Math.random;
+      Math.random = () => (pattern === 'skim' ? 0.9 : 0.2);              // wyrmTell picks a breach under 0.45
+      try { g.wyrmTell(e, g.time.now); } finally { Math.random = random; }
+      if (e.ai !== 'tell' || e.pattern !== pattern) return [`fixture: the Wyrm told ${e.ai} ${e.pattern}, want a ${pattern}`];
+      const drive = campaignBot(), b = g.player.body;
+      let erupted = null, passed = null;
+      for (let i = 0; i < 500 && e.ai !== 'under'; i++) {
+        e.cd = 99; drive(g); T.run(17);
+        if (e.ai === 'leap' && erupted === null) erupted = Math.abs(b.center.x - e.ex);
+        if (e.ai === 'leap' && e.hy < e.floorY - 2 && passed === null && Math.abs(e.hx - b.center.x) < 16) passed = { feet: Math.round(b.bottom), ground: b.blocked.down || b.touching.down };
+      }
+      if (erupted === null) fails.push('fixture: the Wyrm never came up');
+      if (pattern === 'breach' && erupted !== null && erupted < 46) fails.push(`the bot stood ${Math.round(erupted)} px from the column when the Wyrm erupted, want 46 or more`);
+      if (pattern === 'skim' && passed && passed.ground && Math.abs(passed.feet - e.floorY) < 40) fails.push(`the bot stood on the floor the Wyrm skimmed as its head passed (feet at ${passed.feet})`);
+      if (hits.length) fails.push(`the Wyrm hit the bot: ${hits.join(', ')}`);
+      return [...fails, ...T.errs];
+    }, pattern);
   });
   await check('ammo crate cook-offs and scenery blasts leave accuracy alone', async ctx => {
     const page = await open(ctx, ['props']);
