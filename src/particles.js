@@ -39,7 +39,7 @@ class FX {
       p.vy += p.g * dt;
       if (p.drag) { const f = Math.exp(-p.drag * dt); p.vx *= f; p.vy *= f; }
       const nx = p.x + p.vx * dt, ny = p.y + p.vy * dt;
-      if (p.mode && solid && solid(nx, ny)) {
+      if (p.mode && solid && solid(nx, ny)) {                        // a cosmetic list paints through its own callback, which draws fxRandom
         if (p.mode === 2) { if (this.paint) this.paint(nx, ny, p, solid(nx, p.y)); L[i] = L[L.length - 1]; L.pop(); this.pool.push(p); continue; }
         if (solid(nx, p.y)) p.vx *= -0.45; else p.x = nx;
         if (solid(p.x, ny)) { p.vy *= -0.35; p.vx *= 0.75; } else p.y = ny;

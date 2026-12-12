@@ -8127,7 +8127,7 @@ class FX {
       p.vy += p.g * dt;
       if (p.drag) { const f = Math.exp(-p.drag * dt); p.vx *= f; p.vy *= f; }
       const nx = p.x + p.vx * dt, ny = p.y + p.vy * dt;
-      if (p.mode && solid && solid(nx, ny)) {
+      if (p.mode && solid && solid(nx, ny)) {                        // a cosmetic list paints through its own callback, which draws fxRandom
         if (p.mode === 2) { if (this.paint) this.paint(nx, ny, p, solid(nx, p.y)); L[i] = L[L.length - 1]; L.pop(); this.pool.push(p); continue; }
         if (solid(nx, p.y)) p.vx *= -0.45; else p.x = nx;
         if (solid(p.x, ny)) { p.vy *= -0.35; p.vx *= 0.75; } else p.y = ny;
@@ -8783,6 +8783,7 @@ class GameScene extends Phaser.Scene {
     this.applyCamera(0);
     this.initPostFx();
     this.polInit();                                                      // expansion: polish (cosmetic only)
+    this.goreInit();   // expansion: gore (cosmetic only)
     const onResume = () => {                                           // back from the pause menu: no stale presses, no stray shot
       this.paused = false; Music.paused = false; this.input.keyboard.resetKeys();
       this.input.setDefaultCursor('none'); this.nextFire = Math.max(this.nextFire, this.time.now + 220); this.kickQueued = false; this.mineQueued = false;
@@ -9233,6 +9234,7 @@ class GameScene extends Phaser.Scene {
     this.updateFxSprites(dt);
     this.updateStyle(dt);
     this.fx.update(dt); this.fx.draw();
+    this.goreUpdate(dt, now);   // expansion: gore (cosmetic only)
     this.polUpdate(dt, now);                                             // expansion: polish (cosmetic only)
     Sfx.arcSet(now < this.arcActiveUntil && this.state !== 'dead');
     Sfx.flameSet(now < this.flameActiveUntil && this.state !== 'dead');
@@ -9757,6 +9759,7 @@ class GameScene extends Phaser.Scene {
     this.fxSparks(x, y, b.kind === 'nail' ? 4 : 3, nAng, 1.7, [40, 170]);
     this.fxDust(x, y, 1);
     this.paintHole(x + ca * 1.5, y + sa * 1.5);
+    this.goreImpact(x, y, nAng);   // expansion: gore (cosmetic only)
     if (b.kind === 'ember' && Math.random() < TUNE.DRAGON.patch) this.spawnFirePatch(x, y - 4);   // embers light the floor
     this.damageTile(Math.floor((x + ca * 1.5) / TS), Math.floor((y + sa * 1.5) / TS), b.kind === 'pellet' ? 4 : b.kind === 'parry' ? 40 : b.kind === 'rivet' ? 3 : 5);
     if (b.kind === 'nail') {
@@ -9901,6 +9904,7 @@ class GameScene extends Phaser.Scene {
     if (dp < 150) this.zoomPunch = Math.max(this.zoomPunch, 0.04 * s);
     if (dp < 260 && s > 0.5) this.warpPulse(0.07 * Math.min(1.5, s) * (1 - dp / 260));   // shockwave warp (post FX)
     this.polBoom(x, y, s, style);                                       // expansion: polish (cosmetic only)
+    this.goreBoom(x, y, s, style);   // expansion: gore (cosmetic only)
     Sfx.explosion(clamp((1 - dp / 600) * Math.min(1, s + 0.2), 0.3, 1));
   }
 
@@ -10012,6 +10016,7 @@ class GameScene extends Phaser.Scene {
     if (hs) { this.headshots++; Sfx.ding(); this.fxBlood(e.body.center.x, e.body.top, 8, -Math.PI / 2, 1.0, [60, 200]); }
     if (!quiet) BUS.emit('hitmark', e.hp <= 0, !!hs);
     if (!quiet) this.polHit(e, dx, dy, src, dmg);                       // expansion: polish (cosmetic only)
+    if (!quiet) this.goreHit(e, dx, dy, src, dmg);   // expansion: gore (cosmetic only)
     if (!quiet && (!rapid || Math.random() < 0.25)) Sfx.confirm(e.hp <= 0);
     if (e.hp <= 0) { this.killEnemy(e, dx, dy, src); return; }
     if (!rapid && !quiet) Sfx.hit();
@@ -10052,7 +10057,7 @@ class GameScene extends Phaser.Scene {
   // the camera, which the play-test bot's idle aim reads the pointer through; and it only reads the scene. So the
   // seeded campaigns play out the same with or without it.
   polInit() {
-    this.cfx = new FX(this, 900, 12); this.cfx.solid = (x, y) => this.solidAt(x, y);   // flecks and sparks bounce off tiles (mode 1); nothing here paints (mode 2)
+    this.cfx = new FX(this, 2400, 12); this.cfx.solid = (x, y) => this.solidAt(x, y);   // flecks and sparks bounce off tiles (mode 1); goreInit gives it a paint of its own (mode 2)
     this.fx.twin = this.cfx;                                             // every cosmetic emit in the scene lands here too, out of the seeded list
     this.polG = this.add.graphics().setDepth(16.5).setBlendMode(ADD);   // impact stars, shock rings, dash streaks, twinkles
     this.polPops = []; this.polPopI = 0; this.polMarks = []; this.polFree = []; this.polDrawn = false;
@@ -10274,6 +10279,7 @@ class GameScene extends Phaser.Scene {
       this.fx.emit(cx, cy, { n: 6, speed: [30, 120], life: [0.15, 0.35], size: [2, 1], cols: [0xffe080, 0xff8a20, 0x9a1414], g: 300, mode: 1 });
       if (Math.random() < 0.5) this.fxBlood(cx, cy, 2, 0, Math.PI * 2, [20, 80]);
       Sfx.gnatPop(); this.addStyle(6);
+      this.goreKill(e, cx, cy, dx, dy, src, false);   // expansion: gore (cosmetic only)
       if (e.glow) e.glow.setVisible(false);
       if (this.locks.length) this.locks = this.locks.filter(o => o !== e);
       e.disableBody(true, true);
@@ -10365,6 +10371,7 @@ class GameScene extends Phaser.Scene {
     e.setScale(1);
     if (!rag && !hay) this.spawnLight(e.x, e.y, e.def.key + '_w', 0xffffff, 1, 1.8, 0.9, 0.14, e.fr, e.flipX);   // white silhouette "pop"
     this.polKill(e, cx, cy, dx, dy);                                    // expansion: polish (cosmetic only)
+    this.goreKill(e, cx, cy, dx, dy, src, rag);   // expansion: gore (cosmetic only)
     e.disableBody(true, true);
     const now = this.time.now;                                       // kill chain: next kill within 2.6 s keeps it going
     this.combo = now - this.lastKillT < 2600 ? this.combo + 1 : 1;
@@ -22186,6 +22193,7 @@ Object.assign(GameScene.prototype, {
     this.paintSplatAround(c.x, c.y, 9);
     if (Math.hypot(this.player.x - c.x, this.player.y - c.y) < 60) BUS.emit('splat', 2);
     Sfx.gib(1); this.shake(90, 0.004); this.hitStop(25);
+    this.goreBurst(c.x, c.y, dx, dy);   // expansion: gore (cosmetic only)
     this.addStyle(35);
     if (Math.random() < 0.35) BUS.emit('callout', pick(['OVERKILL', 'NO REFUNDS', 'MEAT PASTE']));
     this.removeRag(rd);
@@ -22314,6 +22322,7 @@ Object.assign(GameScene.prototype, {
       for (let i = 0; i < 5; i++) this.spawnGib(pick(gibs), cx + rand(-5, 5), cy + rand(-4, 4), rand(-170, 170), rand(-280, -60), 'metal');
       this.fxDust(cx, cy, 8); this.fxSmoke(cx, cy, 3, 0.8); this.fxSparks(cx, cy, 6, -Math.PI / 2, Math.PI * 2, [60, 220]);
       Sfx.smash(c); this.shake(70, 0.003);
+      this.goreTile(cx, cy, c);   // expansion: gore (cosmetic only)
     }
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) this.stabQ.push(tx + dx, ty + dy);
     this.addStyle(4);
@@ -22671,6 +22680,7 @@ Object.assign(GameScene.prototype, {
     p.st = 'live'; p.t = 0; p.hp = 0; p.fdir = Math.sign(ca || 0) || (Math.random() < 0.5 ? -1 : 1);
     this.addStyle(12);
     this[p.D.brk](p, src);
+    this.goreProp(p);   // expansion: gore (cosmetic only)
   },
   wreckProp(p, smoke) {                                                // done going off: the wreck stays, dark, until the next wave
     p.st = 'x'; p.fr = 'x'; p.smoke = smoke; p.burning = false; p.leaks.length = 0; p.jets.length = 0;
@@ -25246,6 +25256,286 @@ Object.assign(GameScene.prototype, {
     for (const q of this.eprojList) if (q.active && q.pk !== 'nade') q.glow.setPosition(q.x, q.y).setAlpha(q.pk === 'bomb' ? (Math.floor(now / 70) % 2 ? 0.9 : 0.3) : 0.75); else if (q.active) q.glow.setPosition(q.x, q.y);
     for (const g of this.grenadeList) if (g.active) g.glow.setPosition(g.x, g.y).setAlpha(g.blinkOn ? 0.95 : 0.15).setScale(g.blinkOn ? 0.6 : 0.4);
     this.applyCamera(Math.min(this.game.loop.delta, 50) / 1000);
+  },
+  // ------------------------------------------------------- expansion: gore ----
+  // More of what a fight leaves behind, on top of the seeded blood, gibs and blasts. A hit sprays out the far side
+  // of a foe. A kill throws more than twice the blood, scraps of the body that bounce and smear, bone chips and a red
+  // haze; it leaves a pool that spreads, streaks that run down the walls and a ceiling that drips. Machines bleed
+  // oil and shed bolts, slag spits cinders. A blast throws rubble and burning debris, cracks and scorches the tiles
+  // round it, shakes dust off the ceilings and leaves a column of smoke. Broken tiles and props throw more
+  // rubble, bullets chip the walls, bodies and chunks smear the floor they slide on, you bleed when you're hit
+  // and drip when you're nearly dead, you track blood out of a pool, and a kill-cam sends up a geyser.
+  // All of it is cosmetic, on the pol layer's terms: it draws only from fxRandom, its particles live in this.cfx,
+  // its paint goes through its own gorePaint* methods (the seeded paint* ones draw Math.random), it never moves the
+  // camera, and it only reads the scene. So the seeded campaigns play out the same with or without it.
+  goreInit() {
+    this.cfx.paint = (x, y, p, wall) => this.gorePaintDrop(x, y, p.fixed !== undefined ? p.fixed : p.cols[0], wall);   // cosmetic drops paint too (mode 2)
+    this.goreBits = []; this.goreBitI = 0;
+    for (let i = 0; i < 70; i++) { const g = this.add.image(-99, -99, 'g_chunk').setVisible(false).setDepth(5.9); g.on = false; this.goreBits.push(g); }   // scraps: sprites with their own little physics, no bodies
+    this.gorePools = []; this.goreDrips = []; this.goreLeaks = []; this.goreSmokes = [];
+    this.goreT = 0; this.goreWet = 0; this.goreWetCol = '154,20,20'; this.goreStepX = 0; this.goreCam = 0; this.goreBleedT = 0; this.goreHp = null; this.goreDead = false; this.goreLast = null;
+    this.goreOil = [0x16130f, 0x221c14, 0x0c0b0a, 0x2e2418]; this.goreChar = [0x1a0f0a, 0x2a140a, 0x100a08];
+    this.goreDry = new Set(['flame', 'burn', 'cryo', 'arc', 'microwave', 'heatray', 'acid', 'gas', 'net', 'stasis']);   // hits that draw no blood
+  },
+  goreSeen(x, y) { if (!this.gorePools) return false; const v = this.cameras.main.worldView; return x > v.x - 60 && x < v.right + 60 && y > v.y - 60 && y < v.bottom + 60; },
+  gorePaintDrop(x, y, col, wall) {                                       // paintDrop, from the cosmetic generator
+    const c = this.lvlCtx, ix = x | 0, iy = y | 0;
+    c.globalCompositeOperation = 'source-atop'; c.fillStyle = numCss(col);
+    c.fillRect(ix, iy, 1, 1);
+    if (fxRandom() < 0.5) c.fillRect(ix + Math.round(crand(-1, 1)), iy + Math.round(crand(-1, 1)), 1, 1);
+    if (wall && fxRandom() < 0.35) c.fillRect(ix, iy, 1, 2 + ((fxRandom() * 7) | 0));   // drip streak
+    c.globalCompositeOperation = 'source-over'; this.lvlMark(ix, iy, 10);
+  },
+  gorePaintSplat(x, y, r, horiz, cols = BLOOD_CSS) {                     // paintSplat, from the cosmetic generator
+    const c = this.lvlCtx; c.globalCompositeOperation = 'source-atop';
+    for (let i = 0, n = Math.round(r * 4); i < n; i++) {
+      c.fillStyle = cpick(cols);
+      const ox = horiz ? crand(-r, r) : crand(-2.5, 2.5), oy = horiz ? crand(-2.5, 2.5) : crand(-r, r), s = fxRandom() < 0.25 ? 2 : 1;
+      c.fillRect((x + ox) | 0, (y + oy) | 0, s, s);
+    }
+    c.globalCompositeOperation = 'source-over'; this.lvlMark(x, y, r + 4);
+  },
+  gorePaintScorch(x, y, r) {                                             // paintScorch, from the cosmetic generator
+    const c = this.lvlCtx, x0 = Math.floor(x - r), y0 = Math.floor(y - r);
+    c.globalCompositeOperation = 'source-atop';
+    for (let j = 0; j <= r * 2; j++) for (let i = 0; i <= r * 2; i++) {
+      const dx = x0 + i - x, dy = y0 + j - y, d = Math.sqrt(dx * dx + dy * dy) / r;
+      if (d >= 1 || fxRandom() > (1 - d) * 0.9) continue;
+      c.fillStyle = d < 0.45 ? 'rgba(6,5,5,0.7)' : 'rgba(14,10,9,0.45)';
+      c.fillRect(x0 + i, y0 + j, 1, 1);
+    }
+    c.globalCompositeOperation = 'source-over'; this.lvlMark(x, y, r + 2);
+  },
+  gorePaintCrack(x, y, a, len) {                                         // a jagged crack that wanders off along angle a; it forks once
+    const c = this.lvlCtx; c.globalCompositeOperation = 'source-atop';
+    let px = x, py = y, fork = len > 7 ? (len * crand(0.3, 0.7)) | 0 : -1, fa = 0, fx0 = 0, fy0 = 0;
+    for (let i = 0; i < len; i++) {
+      c.fillStyle = i < len * 0.6 ? '#07080a' : 'rgba(7,8,10,0.55)'; c.fillRect(px | 0, py | 0, 1, 1);
+      if (i % 3 === 0) { c.fillStyle = 'rgba(150,160,175,0.3)'; c.fillRect((px | 0) + 1, py | 0, 1, 1); }
+      if (i === fork) { fa = a + (fxRandom() < 0.5 ? -1 : 1) * crand(0.6, 1.1); fx0 = px; fy0 = py; }
+      a += crand(-0.5, 0.5); px += Math.cos(a); py += Math.sin(a);
+    }
+    if (fork >= 0) for (let i = 0, n = (len * 0.5) | 0; i < n; i++) { c.fillStyle = 'rgba(7,8,10,0.7)'; c.fillRect(fx0 | 0, fy0 | 0, 1, 1); fa += crand(-0.4, 0.4); fx0 += Math.cos(fa); fy0 += Math.sin(fa); }
+    c.globalCompositeOperation = 'source-over'; this.lvlMark(x, y, len + 3);
+  },
+  goreBlood(x, y, n, ang = 0, spread = Math.PI * 2, spd = [40, 220], cols = BLOOD_NUM) {   // drops that fly, land and stay
+    this.cfx.emit(x, y, { n, angle: ang, spread, speed: spd, life: [0.7, 1.7], size: [2, 2], cols, randCol: true, g: 760, drag: 0.4, mode: 2, cosmetic: true });
+  },
+  goreBit(tex, x, y, vx, vy, kind, tint) {                               // a scrap: kind 0 meat (bleeds, smears), 1 metal (sparks), 2 slag
+    const g = this.goreBits[this.goreBitI = (this.goreBitI + 1) % this.goreBits.length];
+    g.setTexture(tex).setPosition(x, y).setRotation(crand(0, Math.PI * 2)).setScale(0.8).setAlpha(1).setVisible(true);
+    if (tint) g.setTint(tint); else g.clearTint();
+    g.on = true; g.rest = false; g.vx = vx; g.vy = vy; g.spin = crand(-14, 14); g.ttl = crand(2.5, 4.5); g.kind = kind; g.bleedT = 0;
+  },
+  goreStain(x, y, max, cols = BLOOD_CSS, rgb = '154,20,20') {            // a pool on the floor under (x, y) that spreads to `max` wide each way
+    const fy = this.floorBelow(x, y - 4, 90); if (fy === null) return;
+    if (this.gorePools.length >= 24) this.gorePools.shift();
+    this.gorePools.push({ x, y: fy, r: 1, max, age: 0, cols, rgb });
+  },
+  goreCeiling(x, y, r, cols = BLOOD_CSS, num = BLOOD_NUM) {              // the ceiling over (x, y), within 5 tiles: a splat, and it drips for a while
+    if (this.solidAt(x, y)) return;
+    for (let d = 2; d <= 80; d += 2) if (this.solidAt(x, y - d)) {
+      this.gorePaintSplat(x, y - d - 1, r, true, cols);
+      if (this.goreLeaks.length >= 16) this.goreLeaks.shift();
+      this.goreLeaks.push({ x, y: y - d + 3, t: crand(3, 6), next: crand(0.1, 0.4), num });
+      return;
+    }
+  },
+  goreWalls(x, y, r, cols = BLOOD_CSS) {                                 // the walls either side of (x, y), within 3 tiles: a splat and streaks that run down
+    if (this.solidAt(x, y)) return;
+    for (const s of [-1, 1]) for (let d = 2; d <= 48; d += 2) if (this.solidAt(x + s * d, y)) {
+      const wx = x + s * (d + 1);
+      this.gorePaintSplat(wx, y, r, false, cols);
+      for (let i = 0; i < 3; i++) { if (this.goreDrips.length >= 40) this.goreDrips.shift(); this.goreDrips.push({ x: (wx + s * ((fxRandom() * 2) | 0)) | 0, y: (y + crand(-r, r)) | 0, len: 0, max: crand(6, 26), t: crand(0, 0.5), css: cpick(cols) }); }
+      break;
+    }
+  },
+  goreHit(e, dx, dy, src, dmg) {                                         // damageEnemy, beside polHit: the far side of the foe sprays
+    const now = this.time.now; if (now - (e.goreT || -1e9) < 60) return; e.goreT = now;
+    const b = e.body; if (!this.goreSeen(b.center.x, b.center.y) || this.goreDry.has(src)) return;
+    const m = this.polMat(e.def), big = dmg >= 18 || src === 'rail' || src === 'stake' || src === 'lance' || src === 'kick' || src === 'parry';
+    const L = Math.hypot(dx || 0, dy || 0), ux = L ? dx / L : 0, uy = L ? dy / L : -1, a = Math.atan2(uy, ux);
+    const ox = b.center.x + ux * (b.halfWidth + 1), oy = b.center.y + uy * (b.halfHeight * 0.6 + 1);   // where the shot comes out
+    if (m === 2) { this.cfx.emit(ox, oy, { n: big ? 6 : 3, angle: a, spread: 0.9, speed: [80, 260], life: [0.4, 0.9], size: [2, 1], cols: [0xffe080, 0xff8a20, 0xa02008], add: true, g: 520, mode: 1, cosmetic: true }); return; }
+    this.goreBlood(ox, oy, big ? 8 : 3, a, 0.6, [140, big ? 440 : 300], m ? this.goreOil : BLOOD_NUM);
+    this.goreBlood(b.center.x - ux * b.halfWidth, oy, big ? 3 : 1, a + Math.PI, 1.1, [40, 150], m ? this.goreOil : BLOOD_NUM);
+    if (big && !m) this.cfx.emit(ox, oy, { n: 3, angle: a, spread: 1, speed: [90, 260], life: [0.5, 1], size: [3, 2], cols: [0x7a1010, 0x5a0808, 0x8a2a20], randCol: true, g: 700, mode: 1, cosmetic: true });   // bits of it
+  },
+  goreKill(e, cx, cy, dx, dy, src, rag) {                                // killEnemy, beside polKill
+    if (!this.goreSeen(cx, cy)) return;
+    const D = e.def, m = this.polMat(D), b = e.body, k = clamp(Math.max(D.fw || 12, D.fh || 12) / 20, 0.5, 2.4);
+    dx = dx || 0; dy = dy || 0;
+    const a = dx || dy ? Math.atan2(dy, dx) : -Math.PI / 2, up = -Math.PI / 2;
+    if (D.tiny) { this.goreBlood(cx, cy, 5, 0, Math.PI * 2, [30, 150], m ? this.goreOil : BLOOD_NUM); return; }
+    const bits = (n, kind, tint) => { const list = D.gibs && D.gibs.length ? D.gibs : ['g_chunk']; for (let i = 0; i < n; i++) this.goreBit(cpick(list), cx + crand(-4, 4), cy + crand(-4, 4), dx * crand(60, 260) + crand(-170, 170), dy * 120 - crand(160, 400), kind, tint); };
+    if (m === 2) {                                                       // slag: cinders that char what they land on
+      this.cfx.emit(cx, cy, { n: Math.round(16 * k), speed: [80, 340], life: [0.6, 1.3], size: [2, 1], cols: [0xffffff, 0xffe080, 0xff8a20, 0xa02008], add: true, g: 520, drag: 0.4, mode: 1, cosmetic: true });
+      this.goreBlood(cx, cy, Math.round(10 * k), up, Math.PI * 2, [80, 320], this.goreChar);
+      this.gorePaintScorch(cx, b.bottom + 1, 4 + 3 * k); this.goreSmokes.push({ x: cx, y: cy, t: 0.8 + 0.4 * k, big: 0.8 });
+      return;
+    }
+    if (m === 1) {                                                       // machines: oil, bolts, a long shower of sparks and a column of smoke
+      this.goreBlood(cx, cy, Math.round(18 * k), up, Math.PI * 2, [60, 320], this.goreOil);
+      this.goreBlood(cx, cy, Math.round(8 * k), a, 0.7, [200, 480], this.goreOil);
+      this.cfx.emit(cx, cy, { n: Math.round(9 * k), speed: [90, 300], life: [0.7, 1.4], size: [2, 1], cols: [0xb8c0c8, 0x7a828c, 0x4a4e56], randCol: true, g: 700, drag: 0.3, mode: 1, cosmetic: true });
+      this.cfx.emit(cx, cy, { n: Math.round(14 * k), speed: [80, 320], life: [0.4, 1], size: [2, 1], cols: [0xfff4c0, 0xffe46a, 0xff9a30, 0xc04010], add: true, g: 560, mode: 1, cosmetic: true });
+      if (!D.noGibs) bits(Math.round(3 * k), 1);
+      this.goreStain(cx, b.bottom, 3 + 3 * k, ['#16130f', '#221c14', '#0c0b0a', '#2e2418'], '22,19,15');
+      this.goreSmokes.push({ x: cx, y: cy, t: 1.2 + 0.5 * k, big: 1 });
+      return;
+    }
+    this.goreBlood(cx, cy, Math.round((rag ? 18 : 36) * k), up, Math.PI * 2, [80, 360]);
+    this.goreBlood(cx, cy, Math.round(18 * k), a, 0.7, [220, 560]);     // out the far side, as far as the next wall
+    this.goreBlood(cx, b.top, Math.round(10 * k), up, 0.9, [200, 470]); // and straight up
+    this.cfx.emit(cx, cy, { n: Math.round(12 * k), speed: [10, 90], life: [0.6, 1.6], size: [4, 10], cols: [0x8a1010, 0x5a0808], alpha: [0.5, 0], g: 20, drag: 2.2, jitter: 6, cosmetic: true });   // a red haze that hangs
+    this.cfx.emit(cx, cy, { n: 5, speed: [80, 280], life: [0.6, 1.2], size: [2, 1], cols: [0xe8e0d0, 0xb8b0a0], randCol: true, g: 700, drag: 0.3, mode: 1, cosmetic: true });   // bone chips
+    if (!rag && !D.noGibs) bits(Math.round(5 * k), 0, e.burnT > 0 ? 0x7a5a48 : 0);
+    this.goreStain(cx, b.bottom, 5 + 5 * k);
+    this.goreCeiling(cx, b.top, 3 + 3 * k); this.goreWalls(cx, cy, 3 + 3 * k);
+    this.goreLast = { x: cx, y: cy };
+  },
+  goreBurst(x, y, dx, dy) {                                              // gibRagdoll: a corpse comes apart
+    if (!this.goreSeen(x, y)) return;
+    this.goreBlood(x, y, 30, -Math.PI / 2, Math.PI * 2, [80, 340]);
+    this.goreBlood(x, y, 12, -Math.PI / 2, 1, [220, 480]);
+    for (let i = 0; i < 4; i++) this.goreBit(cpick(['g_flesh1', 'g_flesh2', 'g_flesh3', 'g_chunk', 'g_bone']), x + crand(-3, 3), y + crand(-3, 3), (dx || 0) * crand(60, 220) + crand(-160, 160), -crand(160, 380), 0);
+    this.goreStain(x, y, 8); this.goreCeiling(x, y - 4, 4); this.goreWalls(x, y, 4);
+  },
+  goreBoom(x, y, s, style) {                                             // boomFx, beside polBoom
+    if (!this.goreSeen(x, y)) return;
+    const sm = clamp(s, 0.6, 1.6), plain = style !== 'void' && style !== 'arc';
+    this.cfx.emit(x, y, { n: Math.round(14 * sm), speed: [120, 380 * sm], life: [0.9, 1.9], size: [3, 2], cols: [0x6a6f78, 0x4a4e56, 0x34373d], randCol: true, g: 700, drag: 0.3, mode: 1, cosmetic: true });   // rubble
+    if (plain) this.cfx.emit(x, y, { n: Math.round(7 * sm), angle: -Math.PI / 2, spread: 2.4, speed: [160, 420 * sm], life: [0.8, 1.6], size: [3, 1], cols: [0xffe46a, 0xff8a1f, 0xd04010, 0x802010], add: true, g: 520, drag: 0.3, mode: 1, cosmetic: true });   // burning debris
+    if (s > 0.5) for (let i = 0; i < 8; i++) {                           // the nearest tile each way: scorched and cracked
+      const a = i / 8 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      for (let d = 4; d <= 34 * sm; d += 3) {
+        if (!this.solidAt(x + ca * d, y + sa * d)) continue;
+        const hx = x + ca * (d + 1), hy = y + sa * (d + 1);
+        if (plain && i % 2 === 0) this.gorePaintScorch(hx, hy, 4 + 4 * sm);
+        for (let c = 0, n = 1 + ((fxRandom() * 2) | 0); c < n; c++) this.gorePaintCrack(hx, hy, a + crand(-0.9, 0.9), (crand(6, 16) * sm) | 0);
+        break;
+      }
+    }
+    if (!this.solidAt(x, y)) for (let i = 0; i < 9; i++) {              // the blast shakes dust off the ceilings round it
+      const X = x + crand(-150, 150) * sm; if (this.solidAt(X, y)) continue;
+      for (let d = 8; d <= 128; d += 8) if (this.solidAt(X, y - d)) {
+        this.cfx.emit(X, Math.floor((y - d) / TS) * TS + TS + 1, { n: 3, angle: Math.PI / 2, spread: 0.5, speed: [8, 50], life: [0.5, 1.2], size: [2, 1], cols: [0x8a8f98, 0x5e626a], alpha: [0.75, 0], g: 240, drag: 1, jitter: 3, cosmetic: true });
+        break;
+      }
+    }
+    if (this.goreSmokes.length < 12) this.goreSmokes.push({ x, y, t: 1.1 * sm, big: sm });
+  },
+  goreTile(cx, cy, c) {                                                  // destroyTile: more of the tile comes away
+    if (!this.goreSeen(cx, cy)) return;
+    this.cfx.emit(cx, cy, { n: 10, speed: [60, 260], life: [0.7, 1.5], size: [3, 2], cols: c === 'x' ? [0x9a5e2e, 0x6e4222, 0x4a2c16] : c === 'g' ? [0x8a6a50, 0x5e626a, 0x3a3c40] : [0x7a8695, 0x505a67, 0x34373d], randCol: true, g: 700, drag: 0.3, mode: 1, jitter: 5, cosmetic: true });
+    this.cfx.emit(cx, cy, { n: 7, speed: [10, 60], life: [0.5, 1.2], size: [4, 9], cols: [0x6a6f78, 0x4a4e56], alpha: [0.5, 0], g: -14, drag: 2.4, jitter: 6, cosmetic: true });
+  },
+  goreImpact(x, y, nAng) {                                               // bulletImpact: chips off the wall, and now and then a crack
+    if (!this.goreSeen(x, y)) return;
+    this.cfx.emit(x, y, { n: 2, angle: nAng, spread: 1.6, speed: [50, 190], life: [0.4, 0.9], size: [2, 1], cols: [0x8a8f98, 0x5e626a, 0x3a3c40], randCol: true, g: 620, mode: 1, cosmetic: true });
+    if (fxRandom() < 0.3) this.gorePaintCrack(x - Math.cos(nAng) * 1.5, y - Math.sin(nAng) * 1.5, nAng + Math.PI + crand(-1.2, 1.2), 3 + ((fxRandom() * 5) | 0));
+  },
+  goreProp(p) {                                                          // breakProp: whatever it was, more of it flies
+    const x = p.cx ?? p.x, y = p.cy ?? p.y;
+    if (!(x === +x && y === +y) || !this.goreSeen(x, y)) return;
+    this.cfx.emit(x, y, { n: 12, speed: [70, 300], life: [0.7, 1.5], size: [2, 1], cols: [0xc8d0d8, 0x8a8f98, 0x5e626a, 0x3a3c40], randCol: true, g: 700, drag: 0.3, mode: 1, jitter: 6, cosmetic: true });
+    this.cfx.emit(x, y, { n: 6, speed: [10, 50], life: [0.5, 1.1], size: [4, 8], cols: [0x6a6f78, 0x4a4e56], alpha: [0.45, 0], g: -14, drag: 2.4, jitter: 6, cosmetic: true });
+  },
+  goreUpdate(dt, now) {                                                  // update(), just before polUpdate (which runs and draws this.cfx)
+    const p = this.player, pb = p.body, L = this.lvlCtx;
+    for (const g of this.goreBits) {                                     // scraps fly, bounce, smear and come to rest
+      if (!g.on) continue;
+      if ((g.ttl -= dt) <= 0) { g.on = false; g.setVisible(false); continue; }
+      if (g.ttl < 0.8) g.setAlpha(g.ttl / 0.8);
+      if (g.rest) continue;
+      g.vy += 760 * dt;
+      const nx = g.x + g.vx * dt, ny = g.y + g.vy * dt, sp = Math.abs(g.vx) + Math.abs(g.vy), falling = g.vy > 0;
+      let hit = false;
+      if (this.solidAt(nx, g.y)) { if (!g.kind && sp > 110) this.gorePaintSplat(nx, g.y, 2 + Math.min(3, sp / 120), false); g.vx *= -0.4; hit = true; } else g.x = nx;
+      if (this.solidAt(g.x, ny)) {
+        if (!g.kind && sp > 110) this.gorePaintSplat(g.x, ny, 2 + Math.min(3, sp / 120), true);
+        g.vy *= -0.32; g.vx *= 0.7; g.spin *= 0.5; hit = true;
+        if (falling && Math.abs(g.vy) < 36 && Math.abs(g.vx) < 14) g.rest = true;
+      } else g.y = ny;
+      g.rotation += g.spin * dt;
+      if (!g.kind && sp > 60 && (g.bleedT -= dt) <= 0) { g.bleedT = 0.05; this.goreBlood(g.x, g.y, 1, 0, Math.PI * 2, [5, 30]); }
+      else if (g.kind === 1 && hit && sp > 140) this.cfx.emit(g.x, g.y, { n: 2, speed: [30, 110], life: [0.1, 0.3], size: [2, 1], cols: [0xffffff, 0xffe46a, 0xff9a30], add: true, g: 500, mode: 1, cosmetic: true });
+    }
+    for (let i = this.goreSmokes.length - 1; i >= 0; i--) {              // smoke stands over a blast or a wreck for a second or two
+      const S = this.goreSmokes[i];
+      if ((S.t -= dt) <= 0) { this.goreSmokes.splice(i, 1); continue; }
+      if (fxRandom() < dt * 22) this.cfx.emit(S.x, S.y, { n: 1, angle: -Math.PI / 2, spread: 0.7, speed: [20, 60], life: [0.8, 1.7 * S.big], size: [3, Math.round(10 * S.big)], cols: [0x4a4642, 0x34312f, 0x1e1c1b], alpha: [0.5, 0], g: -40, drag: 1.2, jitter: 4 * S.big, cosmetic: true });
+    }
+    for (let i = this.goreLeaks.length - 1; i >= 0; i--) {               // a splashed ceiling drips
+      const K = this.goreLeaks[i];
+      if ((K.t -= dt) <= 0) { this.goreLeaks.splice(i, 1); continue; }
+      if ((K.next -= dt) <= 0) { K.next = crand(0.12, 0.6); if (!this.solidAt(K.x, K.y)) this.goreBlood(K.x + crand(-3, 3), K.y, 1, Math.PI / 2, 0.2, [0, 20], K.num); }
+    }
+    if ((this.goreT -= dt) <= 0) {                                       // the slow paint: pools spread, streaks run, bodies smear, boots track
+      this.goreT = 0.05;
+      L.globalCompositeOperation = 'source-atop';
+      for (let i = this.gorePools.length - 1; i >= 0; i--) {
+        const P = this.gorePools[i];
+        if ((P.age += 0.05) > 12) { this.gorePools.splice(i, 1); continue; }
+        if (P.r >= P.max) continue;
+        P.r = Math.min(P.max, P.r + P.max * 0.05 / 2.2);
+        for (let n = 0; n < 4; n++) { L.fillStyle = cpick(P.cols); L.fillRect((P.x + crand(-P.r, P.r)) | 0, P.y + (fxRandom() < 0.75 ? 0 : 1), fxRandom() < 0.5 ? 2 : 1, 1); }
+        this.lvlMark(P.x, P.y, P.r + 3);
+      }
+      for (let i = this.goreDrips.length - 1; i >= 0; i--) {
+        const D = this.goreDrips[i];
+        if ((D.t -= 0.05) > 0) continue;
+        if (D.len >= D.max || !this.solidAt(D.x, D.y + D.len)) { this.goreDrips.splice(i, 1); continue; }
+        L.fillStyle = D.css; L.fillRect(D.x, D.y + D.len, 1, 1); D.len++; D.t = crand(0.02, 0.14);
+        this.lvlMark(D.x, D.y + D.len, 2);
+      }
+      for (const g of this.gibList) {                                    // meat sliding along a floor leaves a smear
+        if (!g.active || g.shell || g.metal || !this.goreSeen(g.x, g.y)) continue;
+        const b = g.body; if (!b.blocked.down || Math.abs(b.velocity.x) < 35) continue;
+        L.fillStyle = cpick(BLOOD_CSS); L.fillRect(g.x | 0, (b.bottom + 0.5) | 0, fxRandom() < 0.5 ? 2 : 1, 1); this.lvlMark(g.x, b.bottom, 3);
+      }
+      for (const rd of this.ragdolls) {                                  // and so does a body
+        if (rd.asleep || rd.fade || rd.char >= 0.8) continue;
+        for (let i = 1; i <= 2; i++) { const q = rd.pts[i]; if (q.gr && Math.abs(q.vx) > 30) { L.fillStyle = cpick(BLOOD_CSS); L.fillRect(q.x | 0, (q.y + q.r + 1) | 0, 2, 1); this.lvlMark(q.x, q.y + q.r, 3); } }
+      }
+      if (this.state !== 'dead') {
+        const ground = pb.blocked.down || pb.touching.down, fy = Math.round(pb.bottom);
+        if (ground) for (const P of this.gorePools) if (P.age < 9 && Math.abs(p.x - P.x) < P.r + 3 && Math.abs(fy - P.y) < 4) { this.goreWet = 1; this.goreWetCol = P.rgb; }
+        if (ground && this.goreWet > 0 && Math.abs(p.x - this.goreStepX) >= 9) {   // boot prints out of a pool, fainter each step
+          const s = p.x > this.goreStepX ? 1 : -1; this.goreStepX = p.x;
+          L.fillStyle = `rgba(${this.goreWetCol},${(0.3 + 0.65 * this.goreWet).toFixed(2)})`;
+          L.fillRect((p.x - s * 2) | 0, fy, 3, 1); L.fillRect((p.x - s * 2 + s) | 0, fy + 1, 2, 1);
+          this.lvlMark(p.x, fy, 4); this.goreWet = Math.max(0, this.goreWet - 0.06);
+        }
+      }
+      L.globalCompositeOperation = 'source-over';
+    }
+    if (this.goreHp === null) this.goreHp = this.hp;
+    if (this.state === 'dead') {
+      if (!this.goreDead) {                                              // you come apart too
+        this.goreDead = true;
+        const cx = pb.center.x, cy = pb.center.y;
+        this.goreBlood(cx, cy, 70, -Math.PI / 2, Math.PI * 2, [80, 400]); this.goreBlood(cx, cy, 26, -Math.PI / 2, 0.9, [260, 560]);
+        for (let i = 0; i < 8; i++) this.goreBit(cpick(['g_flesh1', 'g_flesh2', 'g_flesh3', 'g_chunk', 'g_bone', 'g_rib']), cx + crand(-4, 4), cy + crand(-6, 6), crand(-220, 220), -crand(160, 420), 0);
+        this.goreStain(cx, cy, 16); this.goreCeiling(cx, cy - 8, 6); this.goreWalls(cx, cy, 6);
+      }
+    } else {
+      const lost = this.goreHp - this.hp, cx = pb.center.x, cy = pb.center.y;
+      if (lost >= 1 && this.goreSeen(cx, cy)) {                          // a hit opens you up, more the harder it lands
+        this.goreBlood(cx, cy, clamp(Math.round(lost * 0.7), 4, 24), -Math.PI / 2, Math.PI * 1.4, [60, 300]);
+        if (lost >= 12) this.goreStain(cx, cy, clamp(lost / 4, 3, 9));
+      }
+      if (this.hp <= 30 && this.state === 'play' && (this.goreBleedT -= dt) <= 0) {   // nearly dead: you leave a trail
+        this.goreBleedT = 0.12 + this.hp / 150;
+        this.goreBlood(cx + crand(-3, 3), cy + 4, 1, Math.PI / 2, 0.8, [5, 40]);
+      }
+    }
+    this.goreHp = this.hp;
+    if (this.killCamUntil > this.goreCam) {                              // a kill-cam (three kills in a blink): a geyser off the last flesh kill (machines and slag have no blood to give)
+      this.goreCam = this.killCamUntil;
+      const G = this.goreLast;
+      if (G && this.goreSeen(G.x, G.y)) { this.goreBlood(G.x, G.y, 70, -Math.PI / 2, 1.3, [260, 640]); this.goreBlood(G.x, G.y, 30, -Math.PI / 2, Math.PI * 2, [120, 420]); }
+    }
   },
 });
 // GameScene, continued: the campaign: squads, the route's stations, the lifts and the ride between acts (#166).
