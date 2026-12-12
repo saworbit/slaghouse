@@ -8,8 +8,9 @@
 //     and two that lose you split up: one checks where you went, the other watches the spot;
 //   - an enforcer beside a drum that's alight runs clear of the blast and lives, two enforcers that could both
 //     fire take turns, and a squad picks spots nearer you when you're hurt and none beside a drum;
-//   - a grunt charging you hops a burning patch in its way, a rocketeer holds its shot while a squadmate stands
-//     on top of you, then takes it, and an enforcer you duck away from puts a burst into where you were;
+//   - a grunt charging you hops a burning patch in its way, one on a nav route goes round burning ground (#229), a
+//     rocketeer holds its shot while a squadmate stands on top of you, then takes it, and an enforcer you duck away
+//     from puts a burst into where you were;
 //   - barks show over their heads.
 // It returns { fails, notes }: fails names each behaviour that didn't happen, notes says how each one went.
 window.AT = (() => {
@@ -217,6 +218,33 @@ window.AT = (() => {
     notes.push(`grunt ${air ? 'hopped' : 'ran through'} the burning patch${burnt ? ' and caught fire' : ''}`);
   };
 
+  // #229: you on the centre block, a grunt on the floor to its left. Its route runs along the floor to the block's
+  // foot. With that stretch burning it must take another way up and arrive unburnt.
+  AT.fireRoute = (fails, notes) => {
+    const P = { x: 34 * 16 + 8, y: 25 * 16, w: 38, t: 99, tick: 0.2, fire: true };
+    const trip = fire => {
+      const g = fresh(), pb = g.player.body;
+      stand(g, 47, 20);
+      if (fire) g.puddles.push(P);
+      const e = g.spawnEnemy('grunt', 30, 24); e.aggro = true; e.aggroT = 99;
+      const r = { reached: 0, routed: false, through: false, burnt: false };
+      for (let i = 0; i < 720 && !r.reached; i++) {                       // 12 s
+        e.aggroT = 99; r.routed = r.routed || !!e.walkNav;
+        T.run(17);
+        if (Math.abs(e.body.center.x - P.x) < P.w / 2 && Math.abs(e.body.bottom - P.y) < 6) r.through = true;
+        r.burnt = r.burnt || e.burnT > 0;
+        if (Math.abs(e.body.bottom - pb.bottom) < 6 && Math.abs(e.body.center.x - pb.center.x) < 48) r.reached = i;
+      }
+      g.puddles.length = 0;
+      return r;
+    };
+    const plain = trip(false), hot = trip(true);
+    if (!plain.routed || !plain.through || !plain.reached) fails.push(`test setup: with no fire the grunt's route does not cross the stretch (${JSON.stringify(plain)})`);
+    if (!hot.reached) fails.push('a grunt with burning ground on its route never reached you');
+    if (hot.through || hot.burnt) fails.push(`a grunt on a nav route walked through burning ground with another way up${hot.burnt ? ' and caught fire' : ''}`);
+    notes.push(`grunt ${hot.through ? 'walked through' : 'went round'} the fire on its route and reached you in ${(hot.reached * 17 / 1000).toFixed(1)} s (${(plain.reached * 17 / 1000).toFixed(1)} s with no fire)`);
+  };
+
   AT.clearOut = (fails, notes) => {                                      // a rocketeer with a clear shot at you, a stunned grunt at your side
     const g = fresh(), seen = barks(g);
     stand(g, 60, 24);
@@ -259,7 +287,7 @@ window.AT = (() => {
     const fails = [], notes = [];
     T.seed(7);                                                             // the same fights every run, sound muted
     RUNMODE = 'overtime'; T.boot(); T.run(300);
-    for (const name of ['prediction', 'climb', 'climbers', 'standoff', 'drones', 'drum', 'squad', 'drumSense', 'volley', 'spots', 'fireHop', 'clearOut', 'pin']) {
+    for (const name of ['prediction', 'climb', 'climbers', 'standoff', 'drones', 'drum', 'squad', 'drumSense', 'volley', 'spots', 'fireHop', 'fireRoute', 'clearOut', 'pin']) {
       try { AT[name](fails, notes); } catch (err) { fails.push(`${name} threw: ${String(err && err.stack || err).split('\n').slice(0, 2).join(' | ')}`); }
     }
     if (!shown) fails.push('no bark was ever shown');

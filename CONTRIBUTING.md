@@ -181,7 +181,9 @@ the shared `TUNE.AI.lead` scale for each difficulty. Every bullet it takes from 
 pool reuses bullets, and a bullet that keeps an old `keg` sets that drum burning. A humanoid can reuse the squad
 helpers: `startSearch` and `searchStep` when it loses you, `underFire` and `coverMe` when it is hit hard, and
 `bark(e, text)` to show what it does. `evade` already runs it clear of rockets, grenades and burning drums, and
-`pickPosition` keeps it off drums and burning ground. A kind that throws a blast can ask `mateNear` whether one of
+`pickPosition` keeps it off drums and burning ground, and every route search (`walkerPlan`, `pathTo`, `pickPosition`)
+prices a step onto burning ground at `TUNE.AI.fireCost` through `fireCells`, so a route goes round a patch when
+there is another way. A kind that throws a blast can ask `mateNear` whether one of
 its own stands where the blast would land, as the rocketeer does, and a ground kind that runs at you can ask
 `fireAhead` for the burning patch in its way, as `updateWalker` does. `dev/playtest/tactics.js` checks the shared
 behaviour.

@@ -356,7 +356,9 @@
                           other start lining up at least 260 ms apart, so their bursts roll (covering fire
                           doesn't wait). On Normal and Brutal, with you at 35 HP or less, gunmen pick spots
                           at 72% of their usual range. A grunt or heavy charging you hops a burning patch it
-                          can clear (40 / 80 / 100% of them). On Normal and Brutal a rocketeer holds its shot
+                          can clear (40 / 80 / 100% of them). A foe on a nav route prices each burning cell
+                          at 8 steps, so it goes round a patch when it can.
+                          On Normal and Brutal a rocketeer holds its shot
                           while another foe is within 35 px of you (0.3 s at a time, four times at most), and
                           an enforcer that lost sight of you 0.3 to 1.4 s ago fires a burst at where it last
                           saw you (70 to 300 px off, 5 s cooldown across the squad; it tracks you again if you
@@ -993,7 +995,7 @@ const TUNE = {
   AI: { lead: [0.5, 0.85, 1], barkGap: 650, barkEach: 3500, barkMs: 1150, flankCost: 1.2, closeIdeal: 235, farIdeal: 145,
         suppress: 0.3, suppressCd: 6000, sidestep: 0.55, searchLead: 0.7, kegReach: 50, kegCd: 7000, downR: 260, scoot: 0.55,
         droneJink: 1.3, rocketHop: 0.4, drumSense: [0.35, 0.7, 0.9], drumPad: 16, volleyGap: 260, volleyR: 320, pressHp: 35, pressK: 0.72,
-        fireHop: [0.4, 0.8, 1], pinCd: 5000, pinFrom: 300, pinTo: 1400, clearK: 0.8, clearMax: 4 },
+        fireHop: [0.4, 0.8, 1], fireCost: 8, pinCd: 5000, pinFrom: 300, pinTo: 1400, clearK: 0.8, clearMax: 4 },
   HEAVY_STOMP: 15,
   ARC:  { cooldown: 50, damage: 4, range: 170, chain: 2, chainRange: 70, chainFactor: 0.6 },
   RAIL: { cooldown: 1500, damage: 100, range: 900, knock: 160 },
@@ -12811,10 +12813,11 @@ class GameScene extends Phaser.Scene {
     const A = NAV.nodes[me], B = NAV.nodes[you];
     if (A.y === B.y && this.walkSpan(A.x, B.x, A.y)) { e.path = null; return; }   // the same floor with nothing between: charge
     const claim = this.navClaim, mine = new Set(e.path ? e.path.map(st => st.to) : []), F = TUNE.AI.flankCost;
+    const hot = this.fireCells(e), FC = TUNE.AI.fireCost;
     let flanked = false;
-    const res = navDijkstra(me, you, 160, (u, ed) => {
+    const res = navDijkstra(me, you, 160 + (hot ? hot.size * FC : 0), (u, ed) => {
       const c = claim ? (claim.get(ed.to) || 0) - (mine.has(ed.to) ? 1 : 0) : 0;
-      return ed.cost + (c > 0 ? c * F : 0);
+      return ed.cost + (c > 0 ? c * F : 0) + (hot && hot.has(ed.to) ? FC : 0);
     });
     let goal = you;
     if (!isFinite(res.dist[you])) {                                      // out of reach: wait at the reachable cell nearest you
@@ -12931,6 +12934,21 @@ class GameScene extends Phaser.Scene {
     }
     return null;
   }
+  // The nav cells under burning ground, for a foe that minds fire (not one alight, slagproof or molten); null when
+  // there are none. Every route search prices a step onto one at TUNE.AI.fireCost, so a foe on a nav route goes
+  // round a patch when there is another way and still goes through when there isn't (#229). No random draw, and
+  // with no fire burning the searches run exactly as before.
+  fireCells(e) {
+    const D = e.def; if (e.burnT > 0 || D.slagproof || D.molten) return null;
+    let hot = null;
+    for (const P of this.puddles) {
+      if (!P.fire) continue;
+      const ty = Math.round(P.y / TS) - 1;
+      for (let tx = Math.floor((P.x - P.w / 2) / TS); tx <= Math.floor((P.x + P.w / 2) / TS); tx++) { const id = NAV.id(tx, ty); if (id >= 0) (hot ||= new Set()).add(id); }
+    }
+    return hot;
+  }
+  fireEdge(hot) { const FC = TUNE.AI.fireCost; return hot ? (u, ed) => ed.cost + (hot.has(ed.to) ? FC : 0) : undefined; }
   mateNear(e, x, y, r) {                                                // another foe (no gnats, no boss) within r of a point
     for (const o of this.enemies.getChildren()) if (o !== e && o.alive && !o.under && !o.def.tiny && o !== this.boss && Math.hypot(o.body.center.x - x, o.body.center.y - y) < r) return o;
     return null;
@@ -12977,7 +12995,7 @@ class GameScene extends Phaser.Scene {
   // close with cover a step away against a long-range one. 'watch' covers the spot it last saw you from a distance.
   pickPosition(e, mode) {
     const start = navAt(e.body.center.x, e.body.bottom); if (start < 0) return false;
-    const snipe = mode === 'snipe', watch = mode === 'watch', res = navDijkstra(start, -1, snipe ? 60 : 36), tx = e.lkx, ty = e.lky;
+    const snipe = mode === 'snipe', watch = mode === 'watch', res = navDijkstra(start, -1, snipe ? 60 : 36, this.fireEdge(this.fireCells(e))), tx = e.lkx, ty = e.lky;
     const th = this.threat || 'mid', ideal = th === 'close' ? TUNE.AI.closeIdeal : th === 'far' ? TUNE.AI.farIdeal : 165, near = th === 'close' ? 150 : 80;
     const gap = th === 'blast' ? 6 : 4, crowd = th === 'blast' ? 110 : 70, here = NAV.nodes[start];
     const press = mode === 'attack' && this.runDiff > 0 && this.state === 'play' && this.hp <= TUNE.AI.pressHp ? TUNE.AI.pressK : 1;   // you're hurt: on Normal and Brutal they close in
@@ -13018,7 +13036,8 @@ class GameScene extends Phaser.Scene {
   pathTo(e, goal, maxCost) {
     if (goal < 0) return false;
     const start = navAt(e.body.center.x, e.body.bottom); if (start < 0) return false;
-    const res = navDijkstra(start, goal, maxCost);
+    const hot = this.fireCells(e);
+    const res = navDijkstra(start, goal, maxCost + (hot ? hot.size * TUNE.AI.fireCost : 0), this.fireEdge(hot));   // the fire's price doesn't shorten its reach
     if (!isFinite(res.dist[goal])) {                                     // out of planning range: head for the reachable cell nearest the goal
       const G = NAV.nodes[goal], S = NAV.nodes[start], far = n => Math.abs(n.x - G.x) + 2 * Math.abs(n.y - G.y);
       let best = -1, bd = far(S) - 4;

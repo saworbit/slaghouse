@@ -229,6 +229,11 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Changed
 
+- **Foes on a nav route keep off burning ground.** A foe climbing to you, or a gunman heading for a spot, used to
+  follow its route straight through a fire patch. Every route search now prices a step onto a burning cell at 8
+  steps (`TUNE.AI.fireCost`), so a foe takes another way when there is one and still goes through when there isn't.
+  A foe that is alight, slagproof or molten doesn't mind. `dev/playtest/tactics.js` checks a grunt with fire on its
+  way up to you. With no fire burning the searches run as before (#229).
 - The older bosses' warp-in intros and the boss-part checks are on the `ENEMY` records (#220). The Smelter, THE
   FOREMAN, the Juggernaut, the Slag Wyrm and the Gunship each carry an `intro`, and `warpIn` reads it through one
   `bossIntro`, which the expansion bosses' `title` uses too, so it has no branch per kind. Their phase marks are
