@@ -146,6 +146,11 @@ const TUNE = {
   // A blast of yours with a radius of caveR or more, within caveReach px under solid ceiling, shakes one to three
   // blocks loose after caveDelay ms, up to caveSpread px either side; they crush like any falling block. One cave-in
   // every caveGap ms at most.
+  // ---- expansion: pile round. What a fight leaves stays longer: `bodies` corpses lie about before the oldest fades
+  // (it was 10), and a chunk of meat or metal lasts `chunk` times as long (shell casings as before). A machine that
+  // dies leaves an oil slick `oil` px wide for oilT seconds: it lights and burns like tar, but it doesn't slow you.
+  // Each arena gets `drums` more drums, put where its floor is emptiest (extraDrums in art.js).
+  PILE:    { bodies: 24, chunk: 3, oil: 24, oilT: 8, drums: 3 },
   RUIN:    { crate: 7, drumFire: true, caveR: 56, caveReach: 44, caveN: [1, 3], caveGap: 1500, caveDelay: 220, caveSpread: 30 },
   WALL:    { slide: 90, reach: 3, climbX: 55, jumpX: 110, crossX: 160, jumpK: 1.07, grace: 160, lock: 45 },
   // ---- ironclad round ----
@@ -314,6 +319,15 @@ const DIFFS = [                                        // title screen: left / r
 ];
 const optNum = (key, def, lo, hi) => { try { const v = parseFloat(localStorage.getItem('slaghouse.' + key)); return v >= lo && v <= hi ? v : def; } catch (err) { return def; } };
 const OPTS = { shake: optNum('shake', 1, 0, 1), music: optNum('music', 1, 0, 1), sfx: optNum('sfx', 1, 0, 1), diff: optNum('diff', 1, 0, 2) | 0, flash: optNum('flash', 1, 0, 1), mut: optNum('mut', 0, 0, 5) | 0, muted: optNum('muted', 0, 0, 1) | 0, gore: optNum('gore', 1, 0, 2) | 0 };   // pause menu / title options, remembered
+// A kill by fire, current, cold or acid spills no red: the blood the kill throws, the haze, and what its chunks trail
+// and smear take these colours instead. Four of each, as BLOOD_NUM and BLOOD_CSS have, so the seeded draws that pick
+// one are the same in number.
+const DRY_COLS = {
+  char: { num: [0x1a0f0a, 0x2a140a, 0x100a08, 0x3a2418], css: ['#1a0f0a', '#2a140a', '#100a08', '#3a2418'], mist: [0x3a3632, 0x1e1c1b], tint: 0x4a3a30 },
+  ice:  { num: [0xc8e8f8, 0x9accec, 0xe8f6ff, 0x7ab0d8], css: ['#c8e8f8', '#9accec', '#e8f6ff', '#7ab0d8'], mist: [0xe8f6ff, 0xa8dcff], tint: 0xa8dcff },
+  melt: { num: [0x6ad020, 0x3a9010, 0xa0f040, 0x2a6a0c], css: ['#6ad020', '#3a9010', '#a0f040', '#2a6a0c'], mist: [0x6ad020, 0x2a6a0c], tint: 0x8ad040 },
+};
+const DRY_KILL = { flame: 'char', burn: 'char', lance: 'char', arc: 'char', shock: 'char', tether: 'char', microwave: 'char', cryo: 'ice', shatter: 'ice', acid: 'melt', gas: 'melt' };
 const GORE_NAMES = ['LESS', 'NORMAL', 'MORE'], GORE_AMT = [0, 1, 1.7];   // OPTIONS: how much the gore layer adds. LESS is none of it: the blood and chunks the game itself throws stay
 // run mutators (OPTIONS): one at a time, remembered
 const MUTATORS = [

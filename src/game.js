@@ -262,7 +262,7 @@ class GameScene extends Phaser.Scene {
     this.orbList.forEach(o => { o.setDepth(9).setBlendMode(ADD); o.core = this.add.image(0, 0, 'voidcore').setDepth(8).setVisible(false); o.glow = this.add.image(0, 0, 'glow').setBlendMode(ADD).setTint(0xa050ff).setDepth(18).setVisible(false); });
     [this.slags, this.slagList] = mk(16, 'slag', true);
     this.slagList.forEach(s => { s.setDepth(9); s.glow = this.add.image(0, 0, 'glow').setBlendMode(ADD).setTint(0xff7020).setScale(0.6).setAlpha(0.8).setDepth(18).setVisible(false); });
-    [this.barrels, this.barrelList] = mk(8, 'barrel', true);
+    [this.barrels, this.barrelList] = mk(12, 'barrel', true);
     this.barrelList.forEach(k => k.setDepth(4));
     [this.eprojs, this.eprojList] = mk(14, 'erocket', false);
     this.eprojList.forEach(q => { q.setDepth(9); q.glow = this.add.image(0, 0, 'glow').setBlendMode(ADD).setScale(0.8).setAlpha(0.75).setDepth(18).setVisible(false); });
@@ -472,10 +472,10 @@ class GameScene extends Phaser.Scene {
     if (wall && Math.random() < 0.3) c.fillRect(ix, iy, 1, randi(2, 7));   // drip streak
     c.globalCompositeOperation = 'source-over'; this.lvlMark(ix, iy, 8);
   }
-  paintSplat(x, y, r, horiz) {
+  paintSplat(x, y, r, horiz, cols = BLOOD_CSS) {                         // cols: four, like BLOOD_CSS (DRY_COLS)
     const c = this.lvlCtx; c.globalCompositeOperation = 'source-atop';
     for (let i = 0, n = Math.round(r * 4); i < n; i++) {
-      c.fillStyle = BLOOD_CSS[(Math.random() * BLOOD_CSS.length) | 0];
+      c.fillStyle = cols[(Math.random() * cols.length) | 0];
       const ox = horiz ? rand(-r, r) : rand(-2.5, 2.5), oy = horiz ? rand(-2.5, 2.5) : rand(-r, r), s = Math.random() < 0.25 ? 2 : 1;
       c.fillRect((x + ox) | 0, (y + oy) | 0, s, s);
     }
@@ -507,10 +507,10 @@ class GameScene extends Phaser.Scene {
   fxSparks(x, y, n, ang = 0, spread = Math.PI * 2, spd = [60, 220]) {
     this.fx.emit(x, y, { n, angle: ang, spread, speed: spd, life: [0.12, 0.38], size: [2, 1], cols: [0xffffff, 0xffe46a, 0xffa030, 0xff5a1a], g: 520, add: true, mode: 1 });
   }
-  fxBlood(x, y, n, ang = 0, spread = Math.PI * 2, spd = [40, 220]) {
-    this.fx.emit(x, y, { n, angle: ang, spread, speed: spd, life: [0.7, 1.6], size: [2, 2], cols: BLOOD_NUM, randCol: true, g: 760, drag: 0.4, mode: 2 });
+  fxBlood(x, y, n, ang = 0, spread = Math.PI * 2, spd = [40, 220], cols = BLOOD_NUM) {   // cols: four, like BLOOD_NUM (DRY_COLS)
+    this.fx.emit(x, y, { n, angle: ang, spread, speed: spd, life: [0.7, 1.6], size: [2, 2], cols, randCol: true, g: 760, drag: 0.4, mode: 2 });
   }
-  fxMist(x, y, n) { this.fx.emit(x, y, { n, speed: [10, 70], life: [0.3, 0.7], size: [3, 7], cols: [0x8a1010, 0x5a0808], alpha: [0.55, 0], g: 30, drag: 2.5, jitter: 4 }); }
+  fxMist(x, y, n, cols = [0x8a1010, 0x5a0808]) { this.fx.emit(x, y, { n, speed: [10, 70], life: [0.3, 0.7], size: [3, 7], cols, alpha: [0.55, 0], g: 30, drag: 2.5, jitter: 4 }); }
   fxSmoke(x, y, n, big = 1) { this.fx.emit(x, y, { n, speed: [6, 40 * big], life: [0.6, 1.3 * big], size: [3, Math.round(9 * big)], cols: [0x77706a, 0x55504c, 0x34312f], alpha: [0.5, 0], g: -35, drag: 1.6, jitter: 3 * big }); }
   fxFire(x, y, n) { this.fx.emit(x, y, { n, speed: [30, 170], life: [0.2, 0.55], size: [5, 1], cols: [0xffffff, 0xffe46a, 0xffa030, 0xff5a1a, 0xa82010], add: true, g: -70, drag: 3.2, jitter: 3 }); }
   fxDust(x, y, n) { this.fx.emit(x, y, { n, angle: -Math.PI / 2, spread: Math.PI * 0.9, speed: [10, 55], life: [0.25, 0.5], size: [2, 3], cols: [0x6a6f78, 0x4a4e56], alpha: [0.7, 0], g: -10, drag: 4, jitter: 3 }); }
@@ -1676,7 +1676,7 @@ class GameScene extends Phaser.Scene {
     if (D.deathFlash) { this.fx.emit(cx, cy, { n: 22, speed: [40, 180], life: [0.3, 0.7], size: [3, 1], cols: D.deathFlash, add: true, drag: 2 }); this.spawnLight(cx, cy, 'glow', D.deathFlash.at(-1), 2, 3.5, 0.9, 0.3); }
     if (D.killZoom) this.zoomPunch = Math.max(this.zoomPunch, D.killZoom);
     if (!rag && !D.molten && !D.mech && Math.hypot(this.player.x - cx, this.player.y - cy) < 70) BUS.emit('splat', src === 'rocket' || src === 'ripper' ? 6 : 3);   // too close: it gets on the lens
-    const power = Math.max(D.gibPower || 1, src === 'rocket' || src === 'execute' ? 1.7 : src === 'pellet' ? 1.25 : 1), charred = e.burnT > 0, shat = src === 'shatter';
+    const power = Math.max(D.gibPower || 1, src === 'rocket' || src === 'execute' ? 1.7 : src === 'pellet' ? 1.25 : 1), charred = e.burnT > 0, shat = src === 'shatter', dry = DRY_COLS[DRY_KILL[src]];   // dry: no red from this kill
     if (shat) {                                                       // frozen solid: it goes like glass
       this.fx.emit(cx, cy, { n: 30, speed: [60, 260], life: [0.4, 0.9], size: [2, 1], cols: [0xffffff, 0xe0f8ff, 0x9adcff, 0x5aa8e0], g: 500, mode: 1, drag: 0.6 });
       this.spawnLight(cx, cy, 'glow', 0xa0e0ff, 1.5, 3, 0.9, 0.25); Sfx.shatter(); BUS.emit('callout', 'SHATTERED!'); this.addStyle(60);
@@ -1686,6 +1686,8 @@ class GameScene extends Phaser.Scene {
       const tex = shat && i % 2 === 0 ? pick(['g_ice1', 'g_ice2', 'g_ice3']) : i < D.gibs.length ? D.gibs[i] : pick(D.gibs);
       const g = this.spawnGib(tex, cx + rand(-spread, spread), cy + rand(-spread, spread), dx * rand(60, 220) * power + rand(-130, 130) * power, (dy * 120 - rand(140, 330)) * power, shat ? 'metal' : D.molten ? 'slag' : D.mech ? 'metal' : undefined);
       if (shat) g.setTint(0xc8f0ff); else if (charred && !D.molten) g.setTint(0x7a5a48);                  // burnt to a crisp
+      else if (dry && !D.molten && !D.mech) g.setTint(dry.tint);
+      if (dry && !D.molten && !D.mech) g.dry = dry;                     // what it trails and smears is not blood
       g.spent = false;                                                  // a body's chunks are shrapnel (TUNE.DEBRIS); scenery debris isn't
     }
     if (e.elite) this.eliteDeath(e, cx, cy);
@@ -1716,10 +1718,11 @@ class GameScene extends Phaser.Scene {
       this.paintScorch(cx, b.bottom, 4 + 3 * t); Sfx.splat(D.tier);
     } else if (D.mech) {
       this.fxSparks(cx, cy, 18, 0, Math.PI * 2, [80, 280]); this.fxSmoke(cx, cy, 6); Sfx.clang(0.6); Sfx.gib(0.5);
+      if (TUNE.PILE.oil && !D.tiny && !D.boss) this.spawnTarPatch(cx, b.bottom - 4, TUNE.PILE.oil, true);   // expansion: pile (its oil, which burns)
     } else {
-      this.fxBlood(cx, cy, Math.round((rag ? 10 : 38) * power), -Math.PI / 2, Math.PI * 2, [60, 300]);
-      this.fxBlood(cx, cy, 14, Math.atan2(dy, dx), 0.8, [150, 380]);
-      this.fxMist(cx, cy, 10);
+      this.fxBlood(cx, cy, Math.round((rag ? 10 : 38) * power), -Math.PI / 2, Math.PI * 2, [60, 300], dry ? dry.num : undefined);
+      this.fxBlood(cx, cy, 14, Math.atan2(dy, dx), 0.8, [150, 380], dry ? dry.num : undefined);
+      this.fxMist(cx, cy, 10, dry ? dry.mist : undefined);
       if (D.burstSparks) { this.fxSparks(cx, cy, 16, 0, Math.PI * 2, [80, 260]); this.fxSmoke(cx, cy, 6); }
       if (D.burstFire) { this.fxFire(cx, cy, 16); this.spawnLight(cx, cy, 'glow', 0xff7a1a, 2, 4, 0.9, 0.4); }
       this.paintSplatAround(cx, b.bottom - 2, rag ? 4 : 10 + 6 * power);

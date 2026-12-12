@@ -4339,6 +4339,29 @@ const PROP_SPOTS = [
    ['hoist', 40, 15], ['hydrant', 68, 24], ['paint', 6, 20], ['transformer', 88, 16]],
 ];
 ARENAS.forEach((A, i) => { A.props = PROP_SPOTS[i] || []; });
+// expansion: pile. More drums, where the arena's floor is emptiest: of the cells with two tiles of headroom over solid
+// floor, girder or grating, 8 tiles or more from where you start and 3 from any wave point, pickup or prop, take the
+// one furthest from every drum and gas can so far, n times. No random numbers: the same spots every run.
+function extraDrums(A, n) {
+  const G = A.grid, H = G.length, Wd = G[0].length, out = [];
+  const keep = [...Object.values(A.points).flat(), ...(A.spawns.health || []), ...A.props.map(([, x, y]) => [x, y])];
+  const far = [...A.barrels, ...A.canisters];
+  const cells = [];
+  for (let y = 3; y < H - 1; y++) for (let x = 4; x < Wd - 4; x++) {
+    if (G[y][x] !== '.' || G[y - 1][x] !== '.' || !/[#g=]/.test(G[y + 1][x]) || G[y][x - 1] !== '.' || G[y][x + 1] !== '.') continue;
+    if (Math.hypot(x - A.spawns.player[0], y - A.spawns.player[1]) < 8) continue;
+    if (keep.some(([px, py]) => Math.abs(px - x) < 3 && Math.abs(py - y) < 3)) continue;
+    cells.push([x, y]);
+  }
+  for (let k = 0; k < n; k++) {
+    let best = null, bd = 5;                                             // never closer than 6 tiles to another
+    for (const c of cells) { const d = Math.min(...[...far, ...out].map(([px, py]) => Math.hypot(px - c[0], (py - c[1]) * 2))); if (d > bd) { bd = d; best = c; } }
+    if (!best) break;
+    out.push(best);
+  }
+  return out;
+}
+ARENAS.forEach(A => { A.barrels = [...A.barrels, ...extraDrums(A, TUNE.PILE.drums)]; });
 const CAMPAIGN_ARENAS = [
   ...ARENAS.slice(0, 3),
   { ...ARENAS[3], grid: buildLevel4(true) },
