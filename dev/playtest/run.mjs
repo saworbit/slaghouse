@@ -12,6 +12,8 @@
 //     enforcer gets clear of a burning drum, enforcers fire in turn, gunmen close in when you're hurt and keep off
 //     drums, a grunt hops burning ground, a rocketeer holds its shot off a squadmate and an enforcer fires on the
 //     corner you ducked round
+//   - the cosmetic layer (pol.js): a hit, a kill, a wind-up, a blast, a hurt foe, a chain, a weapon swap and a long
+//     fall each still show their marks and particles (#230)
 //   - every arena's nav graph, with the player's long drops and wall climbs: each standing cell reaches the start
 //     and gets back (#125); no blast strands a deck (#188); a Gunship can cross every arena at its height (#200)
 //   - the campaign checkpoint checks (checkpoint.js): save at the Furnace lift, reload and Continue, die and retry
@@ -127,7 +129,7 @@ const browser = await chromium.launch({
   ...(process.env.PLAYTEST_CHROME ? { executablePath: process.env.PLAYTEST_CHROME } : { channel: 'chrome' }),
   args: ['--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
 });
-const scripts = Object.fromEntries(await Promise.all(['harness', 'campaign-bot', 'vibe', 'twotab', 'daily', 'kinds', 'props', 'checkpoint', 'lab', 'lab-sweep', 'modes', 'tactics'].map(async f => [f, await readFile(join(here, f + '.js'), 'utf8')])));
+const scripts = Object.fromEntries(await Promise.all(['harness', 'campaign-bot', 'vibe', 'twotab', 'daily', 'kinds', 'props', 'checkpoint', 'lab', 'lab-sweep', 'modes', 'tactics', 'pol'].map(async f => [f, await readFile(join(here, f + '.js'), 'utf8')])));
 const failures = [];
 const t0 = Date.now(), secs = () => ((Date.now() - t0) / 1000).toFixed(0) + 's';
 const lost = [];                                                     // campaigns that lost or stalled, allowed by --min-wins
@@ -865,6 +867,10 @@ try {
   await check('foes lead their shots, climb to you, spread out, light drums, cover each other and split up to search', async ctx => {
     const page = await open(ctx, ['tactics']);
     return (await page.evaluate(() => AT.check())).fails;
+  });
+  await check('the cosmetic layer shows a hit, a kill, a wind-up, a blast, a hurt foe, a chain, a weapon swap and a long fall (#230)', async ctx => {
+    const page = await open(ctx, ['pol']);
+    return (await page.evaluate(() => PL.check())).fails;
   });
   await check('flying bosses close in over the Wrecking Yard ball without being hit, and the ball alone breaks no Overseer node', async ctx => {
     const page = await open(ctx, []);
