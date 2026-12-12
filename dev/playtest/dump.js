@@ -12,7 +12,10 @@
 //     few seconds (#217): every enemy bullet, bolt and projectile it fires, with texture, body size, velocity, life,
 //     dmg, snipe and keg, each hit on the player, blast and foe it brings in, the frame each came on, random draws,
 //     and the fields it ends with. Walkers stand 7 tiles off, fliers the same and 4 tiles up, and bosses and
-//     mini-bosses 13 tiles off for twice as long
+//     mini-bosses 13 tiles off for twice as long. act/mate adds a hurt grunt that does nothing beside the kind and
+//     lists its health as it changes and its fields at the end, for the kinds that act on other foes; act/close starts
+//     the kind 2 tiles from the player for 5 seconds (4 for a boss or mini-boss), for the kinds that hurt by touch
+//     (#233)
 // What makes it repeat between page loads: the loop clock is pinned before T.boot, sound is muted, Math.random is
 // seeded before each spawn and each step, and so is the cosmetic stream where the build can (fxRandom.seed; the title
 // screen draws from it for as long as the page took to load), the scene clock is pinned after T.setup, Date.now
@@ -158,25 +161,38 @@ window.KD = (() => {
       run = clear ? run + 1 : 0;
       if (run < 18) continue;
       for (let x = tx - 17; x <= tx; x++) for (let up = 0; up < 6; up++) { g.grid[ty - up][x] = '.'; g.hardTiles.delete((ty - up) * MAP_W + x); }
-      g.breakDirty = true; g.rebuildNav();
+      g.breakDirty = g.onewayDirty = true; g.rebuildNav();              // crates and gratings, and the girders' one-way bodies, or a foe lands on a deck that isn't there (#233)
       return { tx: tx - 17, ty };
     }
     return null;
   };
   const shot = (o, extra) => [o.texture.key, `${o.body.width}x${o.body.height}`, `v ${r1(o.body.velocity.x)},${r1(o.body.velocity.y)}`, `life ${r3(o.life)}`, ...extra].join(' ');
-  const actCase = kind => guard(() => {
+  // where: 'floor' is the plain case. 'mate' puts a hurt grunt that does nothing one tile behind the kind, so a kind
+  // that heals, shields, buffs or links has a foe to act on; it lists each change to the grunt's health and the
+  // fields the grunt ends with. 'close' starts the kind 2 tiles from the player, for 5 seconds (4 for a boss or
+  // mini-boss), so a kind that hurts by touch or has to get near lands its hit inside the window (#233).
+  const actCase = (kind, where = 'floor') => guard(() => {
     const g = stage(), D = ENEMY[kind], big = D.boss || D.miniBoss, spot = openFloor(g), log = [];
     if (!spot) return ['no open floor in the stage'];
     T.tp(spot.tx + 2, spot.ty); g.player.body.setVelocity(0, 0); g.hp = 1e6;   // a still player that the run can't kill
-    reseed(`act ${kind}`);
-    const e = g.spawnEnemy(kind, spot.tx + 2 + (big ? 13 : 7), spot.ty - (D.flier ? 4 : 0));
+    reseed(where === 'floor' ? `act ${kind}` : `act ${kind} ${where}`);
+    const off = where === 'close' ? 2 : big ? 13 : 7;
+    const e = g.spawnEnemy(kind, spot.tx + 2 + off, spot.ty - (D.flier ? 4 : 0));
     e.aggro = true; e.aggroT = 99;
+    let mate = null;
+    if (where === 'mate') {
+      mate = g.spawnEnemy('grunt', spot.tx + 3 + off, spot.ty);
+      g.kdStill = () => {}; mate.def = Object.assign(Object.create(mate.def), { update: 'kdStill' });
+      mate.hp = Math.round(mate.def.hp / 2);
+    }
     let frame = 0;
     const at = { push: line => log.push(`@${frame} ${line}`) };          // each call logged with the frame it came on
     const undo = [wrap(g, 'hurtPlayer', 'hurt', at), wrap(g, 'explode', 'blast', at), wrap(g, 'spawnEnemy', 'spawn', at)];
     try {
-      for (; frame < (big ? 480 : 240) && e.alive; frame++) {
+      let mateHp = mate && mate.hp;
+      for (const frames = where !== 'close' ? (big ? 480 : 240) : big ? 240 : 300; frame < frames && e.alive; frame++) {
         T.run(16.667);                                                  // a whole frame: a walker has to land before it fights
+        if (mate && mate.hp !== mateHp) { mateHp = mate.hp; log.push(`@${frame} mate hp ${r1(mateHp)}`); }   // each heal or hit as it lands, since a heal stops at full health
         // what it fired this frame; each is put away at once, so a pool never runs dry and nothing is logged twice
         for (const b of g.ebulletList) if (b.active) { log.push(`@${frame} ebullet ${shot(b, [`dmg ${r3(b.dmg)}`, `snipe ${!!b.snipe}`, `keg ${b.keg ? 'yes' : 'no'}`])}`); b.disableBody(true, true); }
         for (const b of g.boltList) if (b.active) { log.push(`@${frame} bolt ${shot(b, [])}`); b.disableBody(true, true); }
@@ -186,7 +202,8 @@ window.KD = (() => {
     finally { for (const f of undo) f(); }
     log.push(`random draws ${Math.random.n}`, `frames ${frame}`, ...fields(e));
     let i = 0;
-    for (const o of g.enemies.getChildren()) if (o !== e && o.alive) log.push(`${o.kind}#${i++} at ${Math.round(o.x)},${Math.round(o.y)} ai ${o.ai} hp ${r1(o.hp)}`);
+    for (const o of g.enemies.getChildren()) if (o !== e && o !== mate && o.alive) log.push(`${o.kind}#${i++} at ${Math.round(o.x)},${Math.round(o.y)} ai ${o.ai} hp ${r1(o.hp)}`);
+    if (mate) log.push(...(mate.alive ? fields(mate, 'mate ').filter(line => !line.startsWith('mate def ')) : ['mate dead']));
     return log;
   });
 
@@ -203,7 +220,7 @@ window.KD = (() => {
       for (const where of ['campaign', 'endless', 'lab']) res['spawn/' + where] = spawnCase(kind, where);
       drawCases(kind, states, res);
       for (const how of Object.keys(KILLS)) if (!KILLS[how].skip || !KILLS[how].skip(kind)) res['kill/' + how] = killCase(kind, how);
-      res['act/floor'] = actCase(kind);
+      for (const where of ['floor', 'mate', 'close']) res['act/' + where] = actCase(kind, where);
       if (T.errs.length) res.errors = T.errs.slice();
       out[kind] = res;
     }
