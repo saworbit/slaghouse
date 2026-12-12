@@ -194,6 +194,7 @@ class HudScene extends Phaser.Scene {
       case 'restart': this.setPause(false); gs.restartRun(); break;
       case 'postfx': gs.togglePostFx(); this.pLabels(); break;
       case 'flash': OPTS.flash = OPTS.flash ? 0 : 1; saveOpt('flash'); this.pLabels(); break;   // the effects read OPTS.flash live
+      case 'gore': OPTS.gore = (OPTS.gore + 1) % 3; saveOpt('gore'); this.pLabels(); break;      // LESS, NORMAL, MORE and round again; the gore layer reads it live
       case 'controls': if (gs.lab) LAB_PANEL.open(); else this.setControls(true); break;
       case 'quit': this.setPause(false); gs.quitToTitle(); break;
     }

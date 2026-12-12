@@ -324,6 +324,10 @@
                           its fuel burning where it stood. A blast of yours 56 px or more across its radius, within
                           44 px under solid ceiling, drops one to three blocks 0.22 s later, up to 30 px either
                           side: 80 to a foe under one, 18 to you. One cave-in every 1.5 s at most.
+    Pile ................ 24 corpses stay before the oldest fades; meat and metal chunks last 3x as long. A dead
+                          machine (not a boss, not the smallest) leaves a 24 px oil slick for 8 s: fire lights it,
+                          it burns like tar, it doesn't slow you. Each arena has 9 drums. Burning patches that
+                          overlap burn you as one: a hit every 0.3 s at most.
     Headshots ........... x2 damage on humanoid heads (top quarter of the body); headshot kills pop the head
     Enemy HP ............ Grunt 45 (4 nails / 1-2 blasts / 1 grenade / 1 rocket)
                           Drone 30 (3 nails / 1 blast / 1 grenade / 1 rocket)
@@ -870,7 +874,7 @@
     Player .............. 100 HP, 750 ms i-frames; contact dmg grunt 12 / heavy 20,
                           heavy stomp 15, drone bolt 10; four +30 health packs in the arena
     Pause (Esc / P) ..... pause menu (PAUSE_ITEMS): resume, retry act or restart, music and SFX volume, screen shake (0-100%
-                          in quarter steps with A/D or Enter; remembered), post FX on/off, flashes full/reduced, controls
+                          in quarter steps with A/D or Enter; remembered), post FX on/off, flashes full/reduced, gore less/normal/more, controls
                           (every key and pad binding), quit. Retry / restart
                           and quit need a second pick (moving off, Esc or B cancels), and the list stops at both ends. Physics, timers and weapon
                           loops stop and the music muffles; buffs, i-frames and enemy tells pick up where they left
@@ -1124,6 +1128,11 @@ const TUNE = {
   // A blast of yours with a radius of caveR or more, within caveReach px under solid ceiling, shakes one to three
   // blocks loose after caveDelay ms, up to caveSpread px either side; they crush like any falling block. One cave-in
   // every caveGap ms at most.
+  // ---- expansion: pile round. What a fight leaves stays longer: `bodies` corpses lie about before the oldest fades
+  // (it was 10), and a chunk of meat or metal lasts `chunk` times as long (shell casings as before). A machine that
+  // dies leaves an oil slick `oil` px wide for oilT seconds: it lights and burns like tar, but it doesn't slow you.
+  // Each arena gets `drums` more drums, put where its floor is emptiest (extraDrums in art.js).
+  PILE:    { bodies: 24, chunk: 3, oil: 24, oilT: 8, drums: 3 },
   RUIN:    { crate: 7, drumFire: true, caveR: 56, caveReach: 44, caveN: [1, 3], caveGap: 1500, caveDelay: 220, caveSpread: 30 },
   WALL:    { slide: 90, reach: 3, climbX: 55, jumpX: 110, crossX: 160, jumpK: 1.07, grace: 160, lock: 45 },
   // ---- ironclad round ----
@@ -1292,6 +1301,15 @@ const DIFFS = [                                        // title screen: left / r
 ];
 const optNum = (key, def, lo, hi) => { try { const v = parseFloat(localStorage.getItem('slaghouse.' + key)); return v >= lo && v <= hi ? v : def; } catch (err) { return def; } };
 const OPTS = { shake: optNum('shake', 1, 0, 1), music: optNum('music', 1, 0, 1), sfx: optNum('sfx', 1, 0, 1), diff: optNum('diff', 1, 0, 2) | 0, flash: optNum('flash', 1, 0, 1), mut: optNum('mut', 0, 0, 5) | 0, muted: optNum('muted', 0, 0, 1) | 0, gore: optNum('gore', 1, 0, 2) | 0 };   // pause menu / title options, remembered
+// A kill by fire, current, cold or acid spills no red: the blood the kill throws, the haze, and what its chunks trail
+// and smear take these colours instead. Four of each, as BLOOD_NUM and BLOOD_CSS have, so the seeded draws that pick
+// one are the same in number.
+const DRY_COLS = {
+  char: { num: [0x1a0f0a, 0x2a140a, 0x100a08, 0x3a2418], css: ['#1a0f0a', '#2a140a', '#100a08', '#3a2418'], mist: [0x3a3632, 0x1e1c1b], tint: 0x4a3a30 },
+  ice:  { num: [0xc8e8f8, 0x9accec, 0xe8f6ff, 0x7ab0d8], css: ['#c8e8f8', '#9accec', '#e8f6ff', '#7ab0d8'], mist: [0xe8f6ff, 0xa8dcff], tint: 0xa8dcff },
+  melt: { num: [0x6ad020, 0x3a9010, 0xa0f040, 0x2a6a0c], css: ['#6ad020', '#3a9010', '#a0f040', '#2a6a0c'], mist: [0x6ad020, 0x2a6a0c], tint: 0x8ad040 },
+};
+const DRY_KILL = { flame: 'char', burn: 'char', lance: 'char', arc: 'char', shock: 'char', tether: 'char', microwave: 'char', cryo: 'ice', shatter: 'ice', acid: 'melt', gas: 'melt' };
 const GORE_NAMES = ['LESS', 'NORMAL', 'MORE'], GORE_AMT = [0, 1, 1.7];   // OPTIONS: how much the gore layer adds. LESS is none of it: the blood and chunks the game itself throws stay
 // run mutators (OPTIONS): one at a time, remembered
 const MUTATORS = [
@@ -2975,6 +2993,7 @@ const PAUSE_ITEMS = [
   { id: 'shake', step: 'shake', label: () => 'SHAKE: ' + PAUSE_PCT(OPTS.shake) },
   { id: 'postfx', toggle: true, label: () => 'POST FX: ' + (POSTFX.on ? 'ON' : 'OFF') },
   { id: 'flash', toggle: true, label: () => 'FLASHES: ' + (OPTS.flash ? 'FULL' : 'REDUCED') },
+  { id: 'gore', toggle: true, label: () => 'GORE: ' + GORE_NAMES[OPTS.gore] },
   { id: 'controls', label: gs => (gs.lab ? 'LAB CONTROLS' : 'CONTROLS') },
   { id: 'quit', confirm: true, label: () => 'QUIT TO TITLE' },
 ];
@@ -2991,7 +3010,7 @@ const OPTION_ITEMS = [                                // the title OPTIONS page,
   { id: 'controls', label: () => 'CONTROLS' },
   { id: 'back', label: () => 'BACK' },
 ];
-const PAUSE_Y0 = 200, PAUSE_GAP = 27;                 // nine rows fit between the PAUSED title and the hint line
+const PAUSE_Y0 = 200, PAUSE_GAP = 24;                 // ten rows fit between the PAUSED title and the hint line
 const TRACE_NAIL = [0xffe46a, 0xff8a1f], TRACE_PELLET = [0xfff0a0, 0xffa030], TRACE_ENEMY = [0xff6a4a, 0xc02010], TRACE_PARRY = [0xffffff, 0xffe14a];
 const TRACE_SNIPE = [0xffffff, 0x9adcff];
 
@@ -7336,6 +7355,29 @@ const PROP_SPOTS = [
    ['hoist', 40, 15], ['hydrant', 68, 24], ['paint', 6, 20], ['transformer', 88, 16]],
 ];
 ARENAS.forEach((A, i) => { A.props = PROP_SPOTS[i] || []; });
+// expansion: pile. More drums, where the arena's floor is emptiest: of the cells with two tiles of headroom over solid
+// floor, girder or grating, 8 tiles or more from where you start and 3 from any wave point, pickup or prop, take the
+// one furthest from every drum and gas can so far, n times. No random numbers: the same spots every run.
+function extraDrums(A, n) {
+  const G = A.grid, H = G.length, Wd = G[0].length, out = [];
+  const keep = [...Object.values(A.points).flat(), ...(A.spawns.health || []), ...A.props.map(([, x, y]) => [x, y])];
+  const far = [...A.barrels, ...A.canisters];
+  const cells = [];
+  for (let y = 3; y < H - 1; y++) for (let x = 4; x < Wd - 4; x++) {
+    if (G[y][x] !== '.' || G[y - 1][x] !== '.' || !/[#g=]/.test(G[y + 1][x]) || G[y][x - 1] !== '.' || G[y][x + 1] !== '.') continue;
+    if (Math.hypot(x - A.spawns.player[0], y - A.spawns.player[1]) < 8) continue;
+    if (keep.some(([px, py]) => Math.abs(px - x) < 3 && Math.abs(py - y) < 3)) continue;
+    cells.push([x, y]);
+  }
+  for (let k = 0; k < n; k++) {
+    let best = null, bd = 5;                                             // never closer than 6 tiles to another
+    for (const c of cells) { const d = Math.min(...[...far, ...out].map(([px, py]) => Math.hypot(px - c[0], (py - c[1]) * 2))); if (d > bd) { bd = d; best = c; } }
+    if (!best) break;
+    out.push(best);
+  }
+  return out;
+}
+ARENAS.forEach(A => { A.barrels = [...A.barrels, ...extraDrums(A, TUNE.PILE.drums)]; });
 const CAMPAIGN_ARENAS = [
   ...ARENAS.slice(0, 3),
   { ...ARENAS[3], grid: buildLevel4(true) },
@@ -8930,7 +8972,7 @@ class GameScene extends Phaser.Scene {
     this.orbList.forEach(o => { o.setDepth(9).setBlendMode(ADD); o.core = this.add.image(0, 0, 'voidcore').setDepth(8).setVisible(false); o.glow = this.add.image(0, 0, 'glow').setBlendMode(ADD).setTint(0xa050ff).setDepth(18).setVisible(false); });
     [this.slags, this.slagList] = mk(16, 'slag', true);
     this.slagList.forEach(s => { s.setDepth(9); s.glow = this.add.image(0, 0, 'glow').setBlendMode(ADD).setTint(0xff7020).setScale(0.6).setAlpha(0.8).setDepth(18).setVisible(false); });
-    [this.barrels, this.barrelList] = mk(8, 'barrel', true);
+    [this.barrels, this.barrelList] = mk(12, 'barrel', true);
     this.barrelList.forEach(k => k.setDepth(4));
     [this.eprojs, this.eprojList] = mk(14, 'erocket', false);
     this.eprojList.forEach(q => { q.setDepth(9); q.glow = this.add.image(0, 0, 'glow').setBlendMode(ADD).setScale(0.8).setAlpha(0.75).setDepth(18).setVisible(false); });
@@ -9140,10 +9182,10 @@ class GameScene extends Phaser.Scene {
     if (wall && Math.random() < 0.3) c.fillRect(ix, iy, 1, randi(2, 7));   // drip streak
     c.globalCompositeOperation = 'source-over'; this.lvlMark(ix, iy, 8);
   }
-  paintSplat(x, y, r, horiz) {
+  paintSplat(x, y, r, horiz, cols = BLOOD_CSS) {                         // cols: four, like BLOOD_CSS (DRY_COLS)
     const c = this.lvlCtx; c.globalCompositeOperation = 'source-atop';
     for (let i = 0, n = Math.round(r * 4); i < n; i++) {
-      c.fillStyle = BLOOD_CSS[(Math.random() * BLOOD_CSS.length) | 0];
+      c.fillStyle = cols[(Math.random() * cols.length) | 0];
       const ox = horiz ? rand(-r, r) : rand(-2.5, 2.5), oy = horiz ? rand(-2.5, 2.5) : rand(-r, r), s = Math.random() < 0.25 ? 2 : 1;
       c.fillRect((x + ox) | 0, (y + oy) | 0, s, s);
     }
@@ -9175,10 +9217,10 @@ class GameScene extends Phaser.Scene {
   fxSparks(x, y, n, ang = 0, spread = Math.PI * 2, spd = [60, 220]) {
     this.fx.emit(x, y, { n, angle: ang, spread, speed: spd, life: [0.12, 0.38], size: [2, 1], cols: [0xffffff, 0xffe46a, 0xffa030, 0xff5a1a], g: 520, add: true, mode: 1 });
   }
-  fxBlood(x, y, n, ang = 0, spread = Math.PI * 2, spd = [40, 220]) {
-    this.fx.emit(x, y, { n, angle: ang, spread, speed: spd, life: [0.7, 1.6], size: [2, 2], cols: BLOOD_NUM, randCol: true, g: 760, drag: 0.4, mode: 2 });
+  fxBlood(x, y, n, ang = 0, spread = Math.PI * 2, spd = [40, 220], cols = BLOOD_NUM) {   // cols: four, like BLOOD_NUM (DRY_COLS)
+    this.fx.emit(x, y, { n, angle: ang, spread, speed: spd, life: [0.7, 1.6], size: [2, 2], cols, randCol: true, g: 760, drag: 0.4, mode: 2 });
   }
-  fxMist(x, y, n) { this.fx.emit(x, y, { n, speed: [10, 70], life: [0.3, 0.7], size: [3, 7], cols: [0x8a1010, 0x5a0808], alpha: [0.55, 0], g: 30, drag: 2.5, jitter: 4 }); }
+  fxMist(x, y, n, cols = [0x8a1010, 0x5a0808]) { this.fx.emit(x, y, { n, speed: [10, 70], life: [0.3, 0.7], size: [3, 7], cols, alpha: [0.55, 0], g: 30, drag: 2.5, jitter: 4 }); }
   fxSmoke(x, y, n, big = 1) { this.fx.emit(x, y, { n, speed: [6, 40 * big], life: [0.6, 1.3 * big], size: [3, Math.round(9 * big)], cols: [0x77706a, 0x55504c, 0x34312f], alpha: [0.5, 0], g: -35, drag: 1.6, jitter: 3 * big }); }
   fxFire(x, y, n) { this.fx.emit(x, y, { n, speed: [30, 170], life: [0.2, 0.55], size: [5, 1], cols: [0xffffff, 0xffe46a, 0xffa030, 0xff5a1a, 0xa82010], add: true, g: -70, drag: 3.2, jitter: 3 }); }
   fxDust(x, y, n) { this.fx.emit(x, y, { n, angle: -Math.PI / 2, spread: Math.PI * 0.9, speed: [10, 55], life: [0.25, 0.5], size: [2, 3], cols: [0x6a6f78, 0x4a4e56], alpha: [0.7, 0], g: -10, drag: 4, jitter: 3 }); }
@@ -10344,7 +10386,7 @@ class GameScene extends Phaser.Scene {
     if (D.deathFlash) { this.fx.emit(cx, cy, { n: 22, speed: [40, 180], life: [0.3, 0.7], size: [3, 1], cols: D.deathFlash, add: true, drag: 2 }); this.spawnLight(cx, cy, 'glow', D.deathFlash.at(-1), 2, 3.5, 0.9, 0.3); }
     if (D.killZoom) this.zoomPunch = Math.max(this.zoomPunch, D.killZoom);
     if (!rag && !D.molten && !D.mech && Math.hypot(this.player.x - cx, this.player.y - cy) < 70) BUS.emit('splat', src === 'rocket' || src === 'ripper' ? 6 : 3);   // too close: it gets on the lens
-    const power = Math.max(D.gibPower || 1, src === 'rocket' || src === 'execute' ? 1.7 : src === 'pellet' ? 1.25 : 1), charred = e.burnT > 0, shat = src === 'shatter';
+    const power = Math.max(D.gibPower || 1, src === 'rocket' || src === 'execute' ? 1.7 : src === 'pellet' ? 1.25 : 1), charred = e.burnT > 0, shat = src === 'shatter', dry = DRY_COLS[DRY_KILL[src]];   // dry: no red from this kill
     if (shat) {                                                       // frozen solid: it goes like glass
       this.fx.emit(cx, cy, { n: 30, speed: [60, 260], life: [0.4, 0.9], size: [2, 1], cols: [0xffffff, 0xe0f8ff, 0x9adcff, 0x5aa8e0], g: 500, mode: 1, drag: 0.6 });
       this.spawnLight(cx, cy, 'glow', 0xa0e0ff, 1.5, 3, 0.9, 0.25); Sfx.shatter(); BUS.emit('callout', 'SHATTERED!'); this.addStyle(60);
@@ -10354,6 +10396,8 @@ class GameScene extends Phaser.Scene {
       const tex = shat && i % 2 === 0 ? pick(['g_ice1', 'g_ice2', 'g_ice3']) : i < D.gibs.length ? D.gibs[i] : pick(D.gibs);
       const g = this.spawnGib(tex, cx + rand(-spread, spread), cy + rand(-spread, spread), dx * rand(60, 220) * power + rand(-130, 130) * power, (dy * 120 - rand(140, 330)) * power, shat ? 'metal' : D.molten ? 'slag' : D.mech ? 'metal' : undefined);
       if (shat) g.setTint(0xc8f0ff); else if (charred && !D.molten) g.setTint(0x7a5a48);                  // burnt to a crisp
+      else if (dry && !D.molten && !D.mech) g.setTint(dry.tint);
+      if (dry && !D.molten && !D.mech) g.dry = dry;                     // what it trails and smears is not blood
       g.spent = false;                                                  // a body's chunks are shrapnel (TUNE.DEBRIS); scenery debris isn't
     }
     if (e.elite) this.eliteDeath(e, cx, cy);
@@ -10384,10 +10428,11 @@ class GameScene extends Phaser.Scene {
       this.paintScorch(cx, b.bottom, 4 + 3 * t); Sfx.splat(D.tier);
     } else if (D.mech) {
       this.fxSparks(cx, cy, 18, 0, Math.PI * 2, [80, 280]); this.fxSmoke(cx, cy, 6); Sfx.clang(0.6); Sfx.gib(0.5);
+      if (TUNE.PILE.oil && !D.tiny && !D.boss) this.spawnTarPatch(cx, b.bottom - 4, TUNE.PILE.oil, true);   // expansion: pile (its oil, which burns)
     } else {
-      this.fxBlood(cx, cy, Math.round((rag ? 10 : 38) * power), -Math.PI / 2, Math.PI * 2, [60, 300]);
-      this.fxBlood(cx, cy, 14, Math.atan2(dy, dx), 0.8, [150, 380]);
-      this.fxMist(cx, cy, 10);
+      this.fxBlood(cx, cy, Math.round((rag ? 10 : 38) * power), -Math.PI / 2, Math.PI * 2, [60, 300], dry ? dry.num : undefined);
+      this.fxBlood(cx, cy, 14, Math.atan2(dy, dx), 0.8, [150, 380], dry ? dry.num : undefined);
+      this.fxMist(cx, cy, 10, dry ? dry.mist : undefined);
       if (D.burstSparks) { this.fxSparks(cx, cy, 16, 0, Math.PI * 2, [80, 260]); this.fxSmoke(cx, cy, 6); }
       if (D.burstFire) { this.fxFire(cx, cy, 16); this.spawnLight(cx, cy, 'glow', 0xff7a1a, 2, 4, 0.9, 0.4); }
       this.paintSplatAround(cx, b.bottom - 2, rag ? 4 : 10 + 6 * power);
@@ -21959,7 +22004,9 @@ Object.assign(GameScene.prototype, {
         P.tick = 0.35;
         for (const rd of this.ragdolls) if (Math.abs(rd.pts[2].x - P.x) < P.w / 2 && Math.abs(rd.pts[2].y - P.y) < 12) rd.burnT = Math.max(rd.burnT, 2);   // corpses catch too
         if (P.fire) this.burnCrates(P);                                 // expansion: ruin (crates catch as well)
-        if (alive && Math.abs(pb.center.x - P.x) < P.w / 2 + 5 && Math.abs(pb.bottom - P.y) < 6) this.hurtFromHazardContact(7, P.x, { burn: true, srcY: P.y + 8 });
+        if (alive && Math.abs(pb.center.x - P.x) < P.w / 2 + 5 && Math.abs(pb.bottom - P.y) < 6 && this.time.now >= (this.fireHitT || 0)) {   // patches that overlap burn you as one: a hit every 0.3 s at most
+          this.fireHitT = this.time.now + 300; this.hurtFromHazardContact(7, P.x, { burn: true, srcY: P.y + 8 });
+        }
         for (const e of this.enemies.getChildren()) if (e.alive && !e.def.slagproof && Math.abs(e.body.center.x - P.x) < P.w / 2 + 4 && Math.abs(e.body.bottom - P.y) < 6) this.ignite(e, 1.5);
       }
     }
@@ -22007,7 +22054,7 @@ Object.assign(GameScene.prototype, {
       for (const X of drops) {
         if (this.solidAt(X, top + 8)) continue;
         const fb = this.fblocks.getFirstDead(false); if (!fb) return;
-        fb.setTexture('fb_g').enableBody(true, X, top + 8, true, true);
+        fb.setTexture('fb_g').setTint(0x9aa0a8).enableBody(true, X, top + 8, true, true);   // ceiling grey, not girder orange
         fb.body.setSize(14, 14, true); fb.body.setAllowGravity(true);
         fb.setVelocity(rand(-20, 20), 40); fb.setRotation(0); fb.body.setAngularVelocity(rand(-140, 140));
         Object.assign(fb, { kind: 'g', t: 0, hits: new Set(), hitP: false });
@@ -22087,7 +22134,7 @@ Object.assign(GameScene.prototype, {
       pooled: false, minX: cx, maxX: cx, minY: b.top, maxY: b.bottom, gone: false, tip: Math.sign(dx) || (Math.random() < 0.5 ? -1 : 1), torsoLen };
     rd.from = e; this.lastRag = rd;
     this.ragdolls.push(rd);
-    if (this.ragdolls.filter(r => !r.fade).length > 10) { const old = this.ragdolls.find(r => !r.fade); old.fade = 0.9; }
+    if (this.ragdolls.filter(r => !r.fade).length > TUNE.PILE.bodies) { const old = this.ragdolls.find(r => !r.fade); old.fade = 0.9; }
     this.tintRag(rd); this.placeRag(rd);
     if (k === 'bulwark') this.spawnGib('g_shield', cx + dir * 6, b.center.y, dir * rand(60, 140) + dx * 80, -rand(120, 220), 'metal');
     return rd;
@@ -22453,7 +22500,7 @@ Object.assign(GameScene.prototype, {
     const cx = tx * TS + 8, cy = ty * TS + (c === '=' ? 3 : 8);
     this.fxDust(cx, cy, 3);
     const fb = this.fblocks.getFirstDead(false); if (!fb) return;
-    fb.setTexture('fb_' + c).enableBody(true, cx, cy, true, true);
+    fb.setTexture('fb_' + c).clearTint().enableBody(true, cx, cy, true, true);
     fb.body.setSize(14, c === '=' ? 5 : 14, true); fb.body.setAllowGravity(true);
     fb.setVelocity(rand(-25, 25), rand(-40, 0)); fb.setRotation(0); fb.body.setAngularVelocity(rand(-140, 140));
     Object.assign(fb, { kind: c, t: 0, hits: new Set(), hitP: false });
@@ -24000,12 +24047,12 @@ Object.assign(GameScene.prototype, {
   // ---------------------------------------------------------------- tar ----
   // Tar Spitter lobs: sticky black puddles that halve your run speed and sap your jump. Any fire (the hose,
   // a blast, burning bodies, fire puddles) lights a puddle into a long burn, and it spreads to touching tar.
-  spawnTarPatch(x, y, w = 40) {
+  spawnTarPatch(x, y, w = 40, oil = false) {                           // oil (TUNE.PILE): burns like tar, lasts less, slows no one
     for (let yy = y - 4; yy < y + 70; yy += 2) if (this.standAt(x, yy)) {
       const sy = Math.floor(yy / TS) * TS, [sx, sw] = this.spanOn(x, sy, w);
       const P = this.tars.find(q => Math.abs(q.y - sy) < 2 && Math.abs(q.x - sx) < (q.w + sw) / 2);
-      if (P) { const l = Math.min(P.x - P.w / 2, sx - sw / 2), r = Math.max(P.x + P.w / 2, sx + sw / 2); [P.x, P.w] = this.spanOn((l + r) / 2, sy, Math.min(110, r - l)); P.t = Math.max(P.t, 14); }
-      else this.tars.push({ x: sx, y: sy, w: sw, t: 14, grow: 0, bub: rand(0.2, 0.8), seed: Math.random() * 1000, gone: false });
+      if (P) { const l = Math.min(P.x - P.w / 2, sx - sw / 2), r = Math.max(P.x + P.w / 2, sx + sw / 2); [P.x, P.w] = this.spanOn((l + r) / 2, sy, Math.min(110, r - l)); P.t = Math.max(P.t, oil ? TUNE.PILE.oilT : 14); if (!oil) P.oil = false; }
+      else this.tars.push({ x: sx, y: sy, w: sw, t: oil ? TUNE.PILE.oilT : 14, oil, grow: 0, bub: rand(0.2, 0.8), seed: Math.random() * 1000, gone: false });
       this.fx.emit(x, sy - 1, { n: 10, angle: -Math.PI / 2, spread: 1.6, speed: [40, 140], life: [0.3, 0.6], size: [2, 1], cols: [0x2a2018, 0x140e0a, 0x4a3c30], g: 600, mode: 1 });
       Sfx.splat(1);
       return;
@@ -24020,7 +24067,7 @@ Object.assign(GameScene.prototype, {
       P.t -= dt; P.grow = Math.min(1, P.grow + dt * 5);
       if (P.t <= 0) { this.tars.splice(i, 1); continue; }
       const half = P.w / 2 * P.grow;
-      if (alive && Math.abs(pb.center.x - P.x) < half + 3 && Math.abs(pb.bottom - P.y) < 4) { inTar = true; this.tarT = Math.max(this.tarT, 0.25); }
+      if (alive && !P.oil && Math.abs(pb.center.x - P.x) < half + 3 && Math.abs(pb.bottom - P.y) < 4) { inTar = true; this.tarT = Math.max(this.tarT, 0.25); }
       for (const e of this.enemies.getChildren()) {
         if (!e.alive || FLIERS.has(e.kind) || e.kind === 'tarspit' || e.under) continue;
         const b = e.body; if (Math.abs(b.center.x - P.x) > half + 2 || Math.abs(b.bottom - P.y) > 4) continue;
@@ -24909,8 +24956,8 @@ Object.assign(GameScene.prototype, {
     g.body.setBounce(shell ? 0.45 : metal ? 0.4 : rand(0.25, 0.42));
     g.setVelocity(vx, vy); g.body.setAngularVelocity(rand(-900, 900));
     g.setRotation(rand(0, Math.PI * 2)).setAlpha(1);
-    Object.assign(g, { ttl: shell ? rand(2.5, 3.5) : metal ? rand(3, 5) : rand(7, 10), bleed: shell || metal ? 0 : rand(0.4, 1.4), bleedT: 0,
-      shell, metal, kickT: 0, prevV: 0, stuckT: 0, canStick: !shell && !metal, hot: kind === 'slag' ? rand(1.2, 2.6) : 0, age: 0, spent: true });   // spent: no shrapnel; only a body's own chunks are armed (killEnemy, gibRagdoll)
+    Object.assign(g, { ttl: shell ? rand(2.5, 3.5) : (metal ? rand(3, 5) : rand(7, 10)) * TUNE.PILE.chunk, bleed: shell || metal ? 0 : rand(0.4, 1.4), bleedT: 0,
+      shell, metal, kickT: 0, prevV: 0, stuckT: 0, canStick: !shell && !metal, hot: kind === 'slag' ? rand(1.2, 2.6) : 0, age: 0, spent: true, dry: null });   // spent: no shrapnel; only a body's own chunks are armed (killEnemy, gibRagdoll)
     return g;
   },
   gibShrapnel(g) {                                                     // one foe, once: the chunk is spent and drops
@@ -24940,7 +24987,7 @@ Object.assign(GameScene.prototype, {
       }
       if (g.stuckT > 0) {                                  // meat glued to a wall/ceiling: drips, then lets go
         g.stuckT -= dt;
-        if (Math.random() < dt * 6) this.fxBlood(g.x, g.y + 2, 1, Math.PI / 2, 0.3, [5, 20]);
+        if (Math.random() < dt * 6) this.fxBlood(g.x, g.y + 2, 1, Math.PI / 2, 0.3, [5, 20], g.dry ? g.dry.num : undefined);
         if (g.stuckT <= 0) { b.setAllowGravity(true); b.setVelocity(rand(-10, 10), 0); }
         continue;
       }
@@ -24957,7 +25004,7 @@ Object.assign(GameScene.prototype, {
         else {
           const px = b.blocked.left ? b.left - 1 : b.blocked.right ? b.right + 1 : g.x;
           const py = b.blocked.down ? b.bottom + 1 : b.blocked.up ? b.top - 1 : g.y;
-          this.paintSplat(px, py, 2 + Math.min(4, g.prevV / 90), b.blocked.down || b.blocked.up);
+          this.paintSplat(px, py, 2 + Math.min(4, g.prevV / 90), b.blocked.down || b.blocked.up, g.dry ? g.dry.css : undefined);
           if (g.prevV > 220) Sfx.squish();
           if (g.canStick && g.prevV > 200 && (b.blocked.up || b.blocked.left || b.blocked.right) && Math.random() < 0.6) {
             g.canStick = false; g.stuckT = rand(0.6, 2.4);
@@ -24967,7 +25014,7 @@ Object.assign(GameScene.prototype, {
       }
       if (g.bleed > 0 && sp > 40) {
         g.bleed -= dt; g.bleedT -= dt;
-        if (g.bleedT <= 0) { g.bleedT = 0.035; this.fxBlood(g.x, g.y, 1, 0, Math.PI * 2, [5, 30]); }
+        if (g.bleedT <= 0) { g.bleedT = 0.035; this.fxBlood(g.x, g.y, 1, 0, Math.PI * 2, [5, 30], g.dry ? g.dry.num : undefined); }
       }
       g.prevV = sp;
     }
@@ -25679,7 +25726,7 @@ Object.assign(GameScene.prototype, {
       for (const g of this.gibList) {                                    // meat sliding along a floor leaves a smear
         if (!g.active || g.shell || g.metal || !this.goreSeen(g.x, g.y)) continue;
         const b = g.body; if (!b.blocked.down || Math.abs(b.velocity.x) < 35) continue;
-        L.fillStyle = cpick(BLOOD_CSS); L.fillRect(g.x | 0, (b.bottom + 0.5) | 0, fxRandom() < 0.5 ? 2 : 1, 1); this.lvlMark(g.x, b.bottom, 3);
+        L.fillStyle = cpick(g.dry ? g.dry.css : BLOOD_CSS); L.fillRect(g.x | 0, (b.bottom + 0.5) | 0, fxRandom() < 0.5 ? 2 : 1, 1); this.lvlMark(g.x, b.bottom, 3);
       }
       for (const rd of this.ragdolls) {                                  // and so does a body
         if (rd.asleep || rd.fade || rd.char >= 0.8 || !OPTS.gore) continue;
@@ -26253,6 +26300,7 @@ class HudScene extends Phaser.Scene {
       case 'restart': this.setPause(false); gs.restartRun(); break;
       case 'postfx': gs.togglePostFx(); this.pLabels(); break;
       case 'flash': OPTS.flash = OPTS.flash ? 0 : 1; saveOpt('flash'); this.pLabels(); break;   // the effects read OPTS.flash live
+      case 'gore': OPTS.gore = (OPTS.gore + 1) % 3; saveOpt('gore'); this.pLabels(); break;      // LESS, NORMAL, MORE and round again; the gore layer reads it live
       case 'controls': if (gs.lab) LAB_PANEL.open(); else this.setControls(true); break;
       case 'quit': this.setPause(false); gs.quitToTitle(); break;
     }

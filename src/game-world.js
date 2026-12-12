@@ -58,7 +58,9 @@ Object.assign(GameScene.prototype, {
         P.tick = 0.35;
         for (const rd of this.ragdolls) if (Math.abs(rd.pts[2].x - P.x) < P.w / 2 && Math.abs(rd.pts[2].y - P.y) < 12) rd.burnT = Math.max(rd.burnT, 2);   // corpses catch too
         if (P.fire) this.burnCrates(P);                                 // expansion: ruin (crates catch as well)
-        if (alive && Math.abs(pb.center.x - P.x) < P.w / 2 + 5 && Math.abs(pb.bottom - P.y) < 6) this.hurtFromHazardContact(7, P.x, { burn: true, srcY: P.y + 8 });
+        if (alive && Math.abs(pb.center.x - P.x) < P.w / 2 + 5 && Math.abs(pb.bottom - P.y) < 6 && this.time.now >= (this.fireHitT || 0)) {   // patches that overlap burn you as one: a hit every 0.3 s at most
+          this.fireHitT = this.time.now + 300; this.hurtFromHazardContact(7, P.x, { burn: true, srcY: P.y + 8 });
+        }
         for (const e of this.enemies.getChildren()) if (e.alive && !e.def.slagproof && Math.abs(e.body.center.x - P.x) < P.w / 2 + 4 && Math.abs(e.body.bottom - P.y) < 6) this.ignite(e, 1.5);
       }
     }
@@ -106,7 +108,7 @@ Object.assign(GameScene.prototype, {
       for (const X of drops) {
         if (this.solidAt(X, top + 8)) continue;
         const fb = this.fblocks.getFirstDead(false); if (!fb) return;
-        fb.setTexture('fb_g').enableBody(true, X, top + 8, true, true);
+        fb.setTexture('fb_g').setTint(0x9aa0a8).enableBody(true, X, top + 8, true, true);   // ceiling grey, not girder orange
         fb.body.setSize(14, 14, true); fb.body.setAllowGravity(true);
         fb.setVelocity(rand(-20, 20), 40); fb.setRotation(0); fb.body.setAngularVelocity(rand(-140, 140));
         Object.assign(fb, { kind: 'g', t: 0, hits: new Set(), hitP: false });
@@ -186,7 +188,7 @@ Object.assign(GameScene.prototype, {
       pooled: false, minX: cx, maxX: cx, minY: b.top, maxY: b.bottom, gone: false, tip: Math.sign(dx) || (Math.random() < 0.5 ? -1 : 1), torsoLen };
     rd.from = e; this.lastRag = rd;
     this.ragdolls.push(rd);
-    if (this.ragdolls.filter(r => !r.fade).length > 10) { const old = this.ragdolls.find(r => !r.fade); old.fade = 0.9; }
+    if (this.ragdolls.filter(r => !r.fade).length > TUNE.PILE.bodies) { const old = this.ragdolls.find(r => !r.fade); old.fade = 0.9; }
     this.tintRag(rd); this.placeRag(rd);
     if (k === 'bulwark') this.spawnGib('g_shield', cx + dir * 6, b.center.y, dir * rand(60, 140) + dx * 80, -rand(120, 220), 'metal');
     return rd;
@@ -552,7 +554,7 @@ Object.assign(GameScene.prototype, {
     const cx = tx * TS + 8, cy = ty * TS + (c === '=' ? 3 : 8);
     this.fxDust(cx, cy, 3);
     const fb = this.fblocks.getFirstDead(false); if (!fb) return;
-    fb.setTexture('fb_' + c).enableBody(true, cx, cy, true, true);
+    fb.setTexture('fb_' + c).clearTint().enableBody(true, cx, cy, true, true);
     fb.body.setSize(14, c === '=' ? 5 : 14, true); fb.body.setAllowGravity(true);
     fb.setVelocity(rand(-25, 25), rand(-40, 0)); fb.setRotation(0); fb.body.setAngularVelocity(rand(-140, 140));
     Object.assign(fb, { kind: c, t: 0, hits: new Set(), hitP: false });
@@ -2099,12 +2101,12 @@ Object.assign(GameScene.prototype, {
   // ---------------------------------------------------------------- tar ----
   // Tar Spitter lobs: sticky black puddles that halve your run speed and sap your jump. Any fire (the hose,
   // a blast, burning bodies, fire puddles) lights a puddle into a long burn, and it spreads to touching tar.
-  spawnTarPatch(x, y, w = 40) {
+  spawnTarPatch(x, y, w = 40, oil = false) {                           // oil (TUNE.PILE): burns like tar, lasts less, slows no one
     for (let yy = y - 4; yy < y + 70; yy += 2) if (this.standAt(x, yy)) {
       const sy = Math.floor(yy / TS) * TS, [sx, sw] = this.spanOn(x, sy, w);
       const P = this.tars.find(q => Math.abs(q.y - sy) < 2 && Math.abs(q.x - sx) < (q.w + sw) / 2);
-      if (P) { const l = Math.min(P.x - P.w / 2, sx - sw / 2), r = Math.max(P.x + P.w / 2, sx + sw / 2); [P.x, P.w] = this.spanOn((l + r) / 2, sy, Math.min(110, r - l)); P.t = Math.max(P.t, 14); }
-      else this.tars.push({ x: sx, y: sy, w: sw, t: 14, grow: 0, bub: rand(0.2, 0.8), seed: Math.random() * 1000, gone: false });
+      if (P) { const l = Math.min(P.x - P.w / 2, sx - sw / 2), r = Math.max(P.x + P.w / 2, sx + sw / 2); [P.x, P.w] = this.spanOn((l + r) / 2, sy, Math.min(110, r - l)); P.t = Math.max(P.t, oil ? TUNE.PILE.oilT : 14); if (!oil) P.oil = false; }
+      else this.tars.push({ x: sx, y: sy, w: sw, t: oil ? TUNE.PILE.oilT : 14, oil, grow: 0, bub: rand(0.2, 0.8), seed: Math.random() * 1000, gone: false });
       this.fx.emit(x, sy - 1, { n: 10, angle: -Math.PI / 2, spread: 1.6, speed: [40, 140], life: [0.3, 0.6], size: [2, 1], cols: [0x2a2018, 0x140e0a, 0x4a3c30], g: 600, mode: 1 });
       Sfx.splat(1);
       return;
@@ -2119,7 +2121,7 @@ Object.assign(GameScene.prototype, {
       P.t -= dt; P.grow = Math.min(1, P.grow + dt * 5);
       if (P.t <= 0) { this.tars.splice(i, 1); continue; }
       const half = P.w / 2 * P.grow;
-      if (alive && Math.abs(pb.center.x - P.x) < half + 3 && Math.abs(pb.bottom - P.y) < 4) { inTar = true; this.tarT = Math.max(this.tarT, 0.25); }
+      if (alive && !P.oil && Math.abs(pb.center.x - P.x) < half + 3 && Math.abs(pb.bottom - P.y) < 4) { inTar = true; this.tarT = Math.max(this.tarT, 0.25); }
       for (const e of this.enemies.getChildren()) {
         if (!e.alive || FLIERS.has(e.kind) || e.kind === 'tarspit' || e.under) continue;
         const b = e.body; if (Math.abs(b.center.x - P.x) > half + 2 || Math.abs(b.bottom - P.y) > 4) continue;
@@ -3008,8 +3010,8 @@ Object.assign(GameScene.prototype, {
     g.body.setBounce(shell ? 0.45 : metal ? 0.4 : rand(0.25, 0.42));
     g.setVelocity(vx, vy); g.body.setAngularVelocity(rand(-900, 900));
     g.setRotation(rand(0, Math.PI * 2)).setAlpha(1);
-    Object.assign(g, { ttl: shell ? rand(2.5, 3.5) : metal ? rand(3, 5) : rand(7, 10), bleed: shell || metal ? 0 : rand(0.4, 1.4), bleedT: 0,
-      shell, metal, kickT: 0, prevV: 0, stuckT: 0, canStick: !shell && !metal, hot: kind === 'slag' ? rand(1.2, 2.6) : 0, age: 0, spent: true });   // spent: no shrapnel; only a body's own chunks are armed (killEnemy, gibRagdoll)
+    Object.assign(g, { ttl: shell ? rand(2.5, 3.5) : (metal ? rand(3, 5) : rand(7, 10)) * TUNE.PILE.chunk, bleed: shell || metal ? 0 : rand(0.4, 1.4), bleedT: 0,
+      shell, metal, kickT: 0, prevV: 0, stuckT: 0, canStick: !shell && !metal, hot: kind === 'slag' ? rand(1.2, 2.6) : 0, age: 0, spent: true, dry: null });   // spent: no shrapnel; only a body's own chunks are armed (killEnemy, gibRagdoll)
     return g;
   },
   gibShrapnel(g) {                                                     // one foe, once: the chunk is spent and drops
@@ -3039,7 +3041,7 @@ Object.assign(GameScene.prototype, {
       }
       if (g.stuckT > 0) {                                  // meat glued to a wall/ceiling: drips, then lets go
         g.stuckT -= dt;
-        if (Math.random() < dt * 6) this.fxBlood(g.x, g.y + 2, 1, Math.PI / 2, 0.3, [5, 20]);
+        if (Math.random() < dt * 6) this.fxBlood(g.x, g.y + 2, 1, Math.PI / 2, 0.3, [5, 20], g.dry ? g.dry.num : undefined);
         if (g.stuckT <= 0) { b.setAllowGravity(true); b.setVelocity(rand(-10, 10), 0); }
         continue;
       }
@@ -3056,7 +3058,7 @@ Object.assign(GameScene.prototype, {
         else {
           const px = b.blocked.left ? b.left - 1 : b.blocked.right ? b.right + 1 : g.x;
           const py = b.blocked.down ? b.bottom + 1 : b.blocked.up ? b.top - 1 : g.y;
-          this.paintSplat(px, py, 2 + Math.min(4, g.prevV / 90), b.blocked.down || b.blocked.up);
+          this.paintSplat(px, py, 2 + Math.min(4, g.prevV / 90), b.blocked.down || b.blocked.up, g.dry ? g.dry.css : undefined);
           if (g.prevV > 220) Sfx.squish();
           if (g.canStick && g.prevV > 200 && (b.blocked.up || b.blocked.left || b.blocked.right) && Math.random() < 0.6) {
             g.canStick = false; g.stuckT = rand(0.6, 2.4);
@@ -3066,7 +3068,7 @@ Object.assign(GameScene.prototype, {
       }
       if (g.bleed > 0 && sp > 40) {
         g.bleed -= dt; g.bleedT -= dt;
-        if (g.bleedT <= 0) { g.bleedT = 0.035; this.fxBlood(g.x, g.y, 1, 0, Math.PI * 2, [5, 30]); }
+        if (g.bleedT <= 0) { g.bleedT = 0.035; this.fxBlood(g.x, g.y, 1, 0, Math.PI * 2, [5, 30], g.dry ? g.dry.num : undefined); }
       }
       g.prevV = sp;
     }
@@ -3778,7 +3780,7 @@ Object.assign(GameScene.prototype, {
       for (const g of this.gibList) {                                    // meat sliding along a floor leaves a smear
         if (!g.active || g.shell || g.metal || !this.goreSeen(g.x, g.y)) continue;
         const b = g.body; if (!b.blocked.down || Math.abs(b.velocity.x) < 35) continue;
-        L.fillStyle = cpick(BLOOD_CSS); L.fillRect(g.x | 0, (b.bottom + 0.5) | 0, fxRandom() < 0.5 ? 2 : 1, 1); this.lvlMark(g.x, b.bottom, 3);
+        L.fillStyle = cpick(g.dry ? g.dry.css : BLOOD_CSS); L.fillRect(g.x | 0, (b.bottom + 0.5) | 0, fxRandom() < 0.5 ? 2 : 1, 1); this.lvlMark(g.x, b.bottom, 3);
       }
       for (const rd of this.ragdolls) {                                  // and so does a body
         if (rd.asleep || rd.fade || rd.char >= 0.8 || !OPTS.gore) continue;

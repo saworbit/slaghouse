@@ -7,6 +7,15 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Added
 
+- **The fight piles up.** Twenty four corpses lie about before the oldest fades, up from ten, and a chunk of meat
+  or metal lasts three times as long. A machine that dies leaves an oil slick 24 px wide for 8 seconds: fire
+  lights it and it burns like tar, but it does not slow you. Bosses and the smallest machines leave none. Every
+  arena has three more drums, nine in all, put where its floor is emptiest. The values are in `TUNE.PILE`.
+- **GORE in the pause menu**, so you can change it in a run. The pause rows sit 24 px apart to fit ten.
+- `dev/playtest/pile.js` checks the chunk's life, the corpse cap, the oil slick, the drum spots and the kills
+  that throw no red. It does not check which corpse fades first, a metal chunk's life or oil from a machine that
+  dies in the air.
+
 - **Fire spreads and ceilings come down.** A burning patch eats the crates it touches, 7 every 0.35 s against a
   crate's 55, and a crate that burns through drops its fire on whatever was under it. So fire walks along a row of
   crates and down a stack, and the stack falls as it goes. A drum that goes off leaves its fuel burning where it
@@ -22,7 +31,7 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
   sludge that pools. Those four spill no blood. Flesh only: machines and slag die as before.
 - **OPTIONS > GORE**: LESS, NORMAL or MORE, remembered. LESS turns the gore layer off and keeps the blood and
   chunks the fight itself throws. MORE is 1.7 times the layer's blood, half again the scraps and wider pools. It is
-  on the title's OPTIONS page only; the pause menu has no row to spare.
+  on the title's OPTIONS page and in the pause menu, whose rows now sit 24 px apart to fit ten.
 - **More wreckage in play.** A body that bursts throws 1.4 times the chunks, and up to 280 lie about at once, up
   from 180. A chunk of a body moving faster than 300 px/s hurts a foe it hits for 3, once, 0.12 s or more into its
   flight; a foe takes that at most every 0.5 s. Scenery debris does not, and a chunk the tractor throws keeps its own 10. A blast hits crates, girders
@@ -562,6 +571,12 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Fixed
 
+- A kill by fire, current, cold or acid no longer throws red. The game's own blood, its haze and what the chunks
+  trail and smear take char, ice or sludge colours for that kill. Each colour set has four entries like the red
+  one, so the seeded draws are the same in number: eight seeded campaigns play out line for line as before.
+- The blocks of a cave-in are ceiling grey, not girder orange.
+- Burning patches that overlap burn you as one, a hit every 0.3 s at most. Each patch used to hit on its own
+  clock, and with crates, drums and oil all leaving fire, three on one spot took 30 a second on Brutal.
 - **A Welder's turret no longer outlives the wave.** Its turrets stayed up when it died and did not count toward the
   wave, so one could shoot on into a cleared room and still be there when an act's lift left. When the last counted
   foe falls, every foe that was built or called up now falls too, 0.2 s later and 0.12 s apart. Brutal seed 76 won

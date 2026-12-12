@@ -91,7 +91,7 @@ click the right mouse button or push **Esc**.
 | Select a weapon | **1-9**, **0**, **-**, **=**, **Backspace**, **[**, **]**, `\`, **;**, **'**, **,**, **.**, **/**, **Z**, **X**, **K**, **L**, **U**, **I**, **O**, **Y**, **H**. The other 41 weapons have no key. Use the wheel or **Q / E** (see [Weapons](#weapons)) |
 | Weapon wheel (time slows while it is open) | Hold **Tab** |
 | Cycle weapons | **Q / E** or mouse wheel |
-| Pause menu (resume, retry act or restart, volume, screen shake, post FX, flashes, controls, quit to title) | **Esc** or **P** |
+| Pause menu (resume, retry act or restart, volume, screen shake, post FX, flashes, gore, controls, quit to title) | **Esc** or **P** |
 | Retry the current campaign act, or restart the run | **R**. Push two times during a run. Push one time when the results show |
 | Post-processing on / off | **V** |
 | Mute (the game keeps this setting; it also operates in the pause menu) / sampled or synth SFX / sampled or synth music | **M** / **N** / **B** |

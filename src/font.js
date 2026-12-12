@@ -106,6 +106,7 @@ const PAUSE_ITEMS = [
   { id: 'shake', step: 'shake', label: () => 'SHAKE: ' + PAUSE_PCT(OPTS.shake) },
   { id: 'postfx', toggle: true, label: () => 'POST FX: ' + (POSTFX.on ? 'ON' : 'OFF') },
   { id: 'flash', toggle: true, label: () => 'FLASHES: ' + (OPTS.flash ? 'FULL' : 'REDUCED') },
+  { id: 'gore', toggle: true, label: () => 'GORE: ' + GORE_NAMES[OPTS.gore] },
   { id: 'controls', label: gs => (gs.lab ? 'LAB CONTROLS' : 'CONTROLS') },
   { id: 'quit', confirm: true, label: () => 'QUIT TO TITLE' },
 ];
@@ -122,7 +123,7 @@ const OPTION_ITEMS = [                                // the title OPTIONS page,
   { id: 'controls', label: () => 'CONTROLS' },
   { id: 'back', label: () => 'BACK' },
 ];
-const PAUSE_Y0 = 200, PAUSE_GAP = 27;                 // nine rows fit between the PAUSED title and the hint line
+const PAUSE_Y0 = 200, PAUSE_GAP = 24;                 // ten rows fit between the PAUSED title and the hint line
 const TRACE_NAIL = [0xffe46a, 0xff8a1f], TRACE_PELLET = [0xfff0a0, 0xffa030], TRACE_ENEMY = [0xff6a4a, 0xc02010], TRACE_PARRY = [0xffffff, 0xffe14a];
 const TRACE_SNIPE = [0xffffff, 0x9adcff];
 
