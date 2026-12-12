@@ -511,6 +511,8 @@ flowchart LR
   same run on one day.
 - Cosmetic code uses `fxRandom`, `crand` and `cpick`. A particle emit with `cosmetic: true` goes to the cosmetic pool
   `this.cfx`.
+- `fxRandom.seed(n)` restarts the cosmetic stream. The game never calls it. Only `dev/playtest/dump.js` does, so that
+  `compare.mjs` draws the same effects in both builds.
 - A cosmetic change thus does not change the seeded campaigns. Do not use a cosmetic emit for a particle that paints
   the level (`mode: 2`), because each paint uses `Math.random`.
 
@@ -762,8 +764,9 @@ flowchart LR
 | --- | --- |
 | `node dev/playtest/run.mjs` | All checks, then the Normal campaigns (seeds 91, 404, 137, 5, 15, 1, 13 and 17; seven must win) |
 | `node dev/playtest/run.mjs --quick` | All checks, without the full campaigns |
+| `node dev/playtest/run.mjs --quick --only='#189'` | Only the checks whose names contain the text |
 | `node dev/playtest/run.mjs --campaign --brutal --seeds=91,137,7,11,21,4,6,14 --min-wins=7` | The CI Brutal job |
-| `node dev/playtest/compare.mjs` | A comparison of each enemy kind between the working tree and a git ref |
+| `node dev/playtest/compare.mjs` | A comparison of each enemy kind between the working tree and a git ref: how it spawns, draws, dies and what it fires |
 
 The [playtest guide](dev/playtest/README.md) has all options and the browser API.
 
