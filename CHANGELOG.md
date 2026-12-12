@@ -268,6 +268,9 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Changed
 
+- The header comment's Welder entry says its turrets outlive it and fall when the wave ends, and the play-test
+  README's `campaign-bot.js` row says the bot looks from the shoulder and gives up a spot after 6 s of clear shots
+  that do no harm. Both describe #239 and #240 as merged.
 - **Foes on a nav route keep off burning ground.** A foe climbing to you, or a gunman heading for a spot, used to
   follow its route straight through a fire patch. Every route search now prices a step onto a burning cell at 8
   steps (`TUNE.AI.fireCost`), so a foe takes another way when there is one and still goes through when there isn't.
