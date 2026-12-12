@@ -1206,6 +1206,7 @@ class GameScene extends Phaser.Scene {
       this.damageBarrel(k, 50, 0.12); k.body.velocity.x += Math.sign(k.x - x || 1) * 140; k.body.velocity.y -= 120;
     }
     this.blastTiles(x, y, R, (W.tileDamage ?? W.maxDamage ?? 40) * TUNE.DEBRIS.tile);       // and the scenery
+    if (byPlayer && R >= TUNE.RUIN.caveR) this.caveIn(x, y);            // expansion: ruin (and some of the ceiling)
     for (const T of this.tars.slice()) if (Math.abs(T.y - y) < R && Math.max(0, Math.abs(T.x - x) - T.w / 2) < R) this.igniteTar(T);   // and any tar
     for (const C of this.clouds.slice()) if (Math.hypot(C.x - x, C.y - y) < R + C.r * 0.8) this.time.delayedCall(60, () => this.igniteCloud(C));   // and gas
     for (const pp of this.pipes || []) if (!pp.broken && Math.hypot(pp.x - x, pp.y - y) < R + 6) this.burstPipe(pp);                          // and pipes

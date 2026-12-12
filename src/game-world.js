@@ -13,6 +13,7 @@ Object.assign(GameScene.prototype, {
   igniteBarrel(k) { if (!k.burning) { k.burning = true; k.fuse = k.fuse > 0 ? Math.min(k.fuse, 1.4) : 1.4; Sfx.ignite(); } },
   explodeBarrel(k) {
     const x = k.x, y = k.y; k.disableBody(true, true);
+    if (TUNE.RUIN.drumFire) this.spawnFirePatch(x, y);                  // expansion: ruin (its fuel burns where it stood)
     for (let i = 0; i < 4; i++) this.spawnGib('g_barrel', x, y, rand(-220, 220), rand(-340, -140), 'metal');
     if (k.byFoe) { k.byFoe = false; this.explode(x, y, BARREL_FOE); return; }   // a foe set it off: a hostile blast, and no style for you
     this.explode(x, y, TUNE.BARREL);
@@ -56,6 +57,7 @@ Object.assign(GameScene.prototype, {
       if (P.tick <= 0) {
         P.tick = 0.35;
         for (const rd of this.ragdolls) if (Math.abs(rd.pts[2].x - P.x) < P.w / 2 && Math.abs(rd.pts[2].y - P.y) < 12) rd.burnT = Math.max(rd.burnT, 2);   // corpses catch too
+        if (P.fire) this.burnCrates(P);                                 // expansion: ruin (crates catch as well)
         if (alive && Math.abs(pb.center.x - P.x) < P.w / 2 + 5 && Math.abs(pb.bottom - P.y) < 6) this.hurtFromHazardContact(7, P.x, { burn: true, srcY: P.y + 8 });
         for (const e of this.enemies.getChildren()) if (e.alive && !e.def.slagproof && Math.abs(e.body.center.x - P.x) < P.w / 2 + 4 && Math.abs(e.body.bottom - P.y) < 6) this.ignite(e, 1.5);
       }
@@ -68,6 +70,49 @@ Object.assign(GameScene.prototype, {
       for (const rd of this.ragdolls) for (const q of rd.pts) if (q.gr && Math.abs(q.x - w.x) < 7 && Math.abs(q.y + q.r - w.y) < 6) { q.vy = -rand(200, 280); q.vx += w.dir * 90; rd.asleep = false; rd.stillT = 0; }
       if (!w.hit && alive && Math.abs(pb.center.x - w.x) < 10 && pb.bottom > w.y - 18 && pb.bottom <= w.y + 4) { w.hit = true; this.hurtPlayer(20, w.x - w.dir * 10); }
     }
+  },
+  // expansion: ruin. A burning patch eats the crates it touches: the ones standing in it or at its ends, and a crate it
+  // sits on. One that burns through drops its fire on whatever was under it, so fire walks along a row of crates and
+  // down a stack. A patch whose own floor burns away dies out.
+  burnCrates(P) {
+    const R = TUNE.RUIN, ty = Math.round(P.y / TS), x0 = Math.floor((P.x - P.w / 2 - 3) / TS), x1 = Math.floor((P.x + P.w / 2 + 3) / TS);
+    for (let tx = x0; tx <= x1; tx++) for (const y of [ty - 1, ty]) {
+      if (this.tileAt(tx, y) !== 'x' || !this.breakable(tx, y)) continue;
+      const cx = tx * TS + 8, cy = y * TS + 8;
+      this.fx.emit(cx + rand(-6, 6), cy - 6, { n: 2, angle: -Math.PI / 2, spread: 0.6, speed: [20, 70], life: [0.25, 0.55], size: [4, 1], cols: [0xffffff, 0xffe46a, 0xff8a1f, 0xc03010], add: true, g: -60 });
+      if (!this.damageTile(tx, y, R.crate)) continue;
+      this.spawnFirePatch(cx, cy);
+      if (y === ty) P.t = Math.min(P.t, 0.3);
+    }
+  },
+  // expansion: ruin. A big blast of yours under solid ceiling brings some of it down: blocks drop a moment later
+  // (dust first) and crush what they land on, you included, like any block that falls.
+  caveIn(x, y) {
+    const R = TUNE.RUIN, now = this.time.now;
+    if (now < (this.caveT || 0) || this.solidAt(x, y)) return;
+    let top = null;
+    for (let d = 6; d <= R.caveReach; d += 2) if (this.solidAt(x, y - d)) { if (this.tileAt(Math.floor(x / TS), Math.floor((y - d) / TS)) === '#') top = (Math.floor((y - d) / TS) + 1) * TS; break; }
+    if (top === null) return;
+    this.caveT = now + R.caveGap;
+    const n = randi(R.caveN[0], R.caveN[1]), drops = [];
+    for (let i = 0; i < n; i++) {
+      const X = x + rand(-R.caveSpread, R.caveSpread);
+      if (this.solidAt(X, top + 8) || this.tileAt(Math.floor(X / TS), Math.floor((top - 2) / TS)) !== '#') continue;
+      drops.push(X); this.fxDust(X, top + 2, 6);
+    }
+    if (!drops.length) return;
+    Sfx.creak(); if (drops.length >= 2) BUS.emit('callout', 'CAVE-IN!');
+    this.time.delayedCall(R.caveDelay, () => {
+      for (const X of drops) {
+        if (this.solidAt(X, top + 8)) continue;
+        const fb = this.fblocks.getFirstDead(false); if (!fb) return;
+        fb.setTexture('fb_g').enableBody(true, X, top + 8, true, true);
+        fb.body.setSize(14, 14, true); fb.body.setAllowGravity(true);
+        fb.setVelocity(rand(-20, 20), 40); fb.setRotation(0); fb.body.setAngularVelocity(rand(-140, 140));
+        Object.assign(fb, { kind: 'g', t: 0, hits: new Set(), hitP: false });
+      }
+      this.shake(160, 0.004);
+    });
   },
   // The campaign's fire suppression: when an operation ends, a spray from overhead puts out every burning patch
   // and it steams out. Only the look: the patches are gone at once, as before. only: just the patches it picks.

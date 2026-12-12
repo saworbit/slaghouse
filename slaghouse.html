@@ -319,6 +319,11 @@
                           than 300 px/s, 0.12 s or more into its flight, does 3 to a foe it hits, once, and a
                           foe takes that at most every 0.5 s. A blast reaches drums and gas cans 16 px
                           further.
+    Ruin ................ fire eats crates: a burning patch does 7 to each crate it touches every 0.35 s (a crate
+                          has 55), and one that burns through drops its fire on what was under it. A drum leaves
+                          its fuel burning where it stood. A blast of yours 56 px or more across its radius, within
+                          44 px under solid ceiling, drops one to three blocks 0.22 s later, up to 30 px either
+                          side: 80 to a foe under one, 18 to you. One cave-in every 1.5 s at most.
     Headshots ........... x2 damage on humanoid heads (top quarter of the body); headshot kills pop the head
     Enemy HP ............ Grunt 45 (4 nails / 1-2 blasts / 1 grenade / 1 rocket)
                           Drone 30 (3 nails / 1 blast / 1 grenade / 1 rocket)
@@ -1114,6 +1119,12 @@ const TUNE = {
   // much further (px) a blast reaches drums and gas cans. shrapnel: what a chunk of a body thrown faster than `speed` px/s does
   // to a foe it hits (speed is |vx| + |vy| just before), once per chunk, at most once per foe every `gap` ms, and not in its first `arm` s of flight.
   DEBRIS:  { gibs: 1.4, tile: 1.5, chain: 16, shrapnel: 3, speed: 300, arm: 0.12, gap: 500 },
+  // ---- expansion: ruin round. Fire eats crates: a burning patch does `crate` to each crate it touches every 0.35 s,
+  // and one that burns through drops its fire on whatever was under it. A drum leaves its fuel burning (drumFire).
+  // A blast of yours with a radius of caveR or more, within caveReach px under solid ceiling, shakes one to three
+  // blocks loose after caveDelay ms, up to caveSpread px either side; they crush like any falling block. One cave-in
+  // every caveGap ms at most.
+  RUIN:    { crate: 7, drumFire: true, caveR: 56, caveReach: 44, caveN: [1, 3], caveGap: 1500, caveDelay: 220, caveSpread: 30 },
   WALL:    { slide: 90, reach: 3, climbX: 55, jumpX: 110, crossX: 160, jumpK: 1.07, grace: 160, lock: 45 },
   // ---- ironclad round ----
   FLARE:   { cooldown: 700, speed: 330, burn: 6, dps: 10, igniteR: 22, lightR: 90, max: 4 },
@@ -9863,6 +9874,7 @@ class GameScene extends Phaser.Scene {
       this.damageBarrel(k, 50, 0.12); k.body.velocity.x += Math.sign(k.x - x || 1) * 140; k.body.velocity.y -= 120;
     }
     this.blastTiles(x, y, R, (W.tileDamage ?? W.maxDamage ?? 40) * TUNE.DEBRIS.tile);       // and the scenery
+    if (byPlayer && R >= TUNE.RUIN.caveR) this.caveIn(x, y);            // expansion: ruin (and some of the ceiling)
     for (const T of this.tars.slice()) if (Math.abs(T.y - y) < R && Math.max(0, Math.abs(T.x - x) - T.w / 2) < R) this.igniteTar(T);   // and any tar
     for (const C of this.clouds.slice()) if (Math.hypot(C.x - x, C.y - y) < R + C.r * 0.8) this.time.delayedCall(60, () => this.igniteCloud(C));   // and gas
     for (const pp of this.pipes || []) if (!pp.broken && Math.hypot(pp.x - x, pp.y - y) < R + 6) this.burstPipe(pp);                          // and pipes
@@ -21902,6 +21914,7 @@ Object.assign(GameScene.prototype, {
   igniteBarrel(k) { if (!k.burning) { k.burning = true; k.fuse = k.fuse > 0 ? Math.min(k.fuse, 1.4) : 1.4; Sfx.ignite(); } },
   explodeBarrel(k) {
     const x = k.x, y = k.y; k.disableBody(true, true);
+    if (TUNE.RUIN.drumFire) this.spawnFirePatch(x, y);                  // expansion: ruin (its fuel burns where it stood)
     for (let i = 0; i < 4; i++) this.spawnGib('g_barrel', x, y, rand(-220, 220), rand(-340, -140), 'metal');
     if (k.byFoe) { k.byFoe = false; this.explode(x, y, BARREL_FOE); return; }   // a foe set it off: a hostile blast, and no style for you
     this.explode(x, y, TUNE.BARREL);
@@ -21945,6 +21958,7 @@ Object.assign(GameScene.prototype, {
       if (P.tick <= 0) {
         P.tick = 0.35;
         for (const rd of this.ragdolls) if (Math.abs(rd.pts[2].x - P.x) < P.w / 2 && Math.abs(rd.pts[2].y - P.y) < 12) rd.burnT = Math.max(rd.burnT, 2);   // corpses catch too
+        if (P.fire) this.burnCrates(P);                                 // expansion: ruin (crates catch as well)
         if (alive && Math.abs(pb.center.x - P.x) < P.w / 2 + 5 && Math.abs(pb.bottom - P.y) < 6) this.hurtFromHazardContact(7, P.x, { burn: true, srcY: P.y + 8 });
         for (const e of this.enemies.getChildren()) if (e.alive && !e.def.slagproof && Math.abs(e.body.center.x - P.x) < P.w / 2 + 4 && Math.abs(e.body.bottom - P.y) < 6) this.ignite(e, 1.5);
       }
@@ -21957,6 +21971,49 @@ Object.assign(GameScene.prototype, {
       for (const rd of this.ragdolls) for (const q of rd.pts) if (q.gr && Math.abs(q.x - w.x) < 7 && Math.abs(q.y + q.r - w.y) < 6) { q.vy = -rand(200, 280); q.vx += w.dir * 90; rd.asleep = false; rd.stillT = 0; }
       if (!w.hit && alive && Math.abs(pb.center.x - w.x) < 10 && pb.bottom > w.y - 18 && pb.bottom <= w.y + 4) { w.hit = true; this.hurtPlayer(20, w.x - w.dir * 10); }
     }
+  },
+  // expansion: ruin. A burning patch eats the crates it touches: the ones standing in it or at its ends, and a crate it
+  // sits on. One that burns through drops its fire on whatever was under it, so fire walks along a row of crates and
+  // down a stack. A patch whose own floor burns away dies out.
+  burnCrates(P) {
+    const R = TUNE.RUIN, ty = Math.round(P.y / TS), x0 = Math.floor((P.x - P.w / 2 - 3) / TS), x1 = Math.floor((P.x + P.w / 2 + 3) / TS);
+    for (let tx = x0; tx <= x1; tx++) for (const y of [ty - 1, ty]) {
+      if (this.tileAt(tx, y) !== 'x' || !this.breakable(tx, y)) continue;
+      const cx = tx * TS + 8, cy = y * TS + 8;
+      this.fx.emit(cx + rand(-6, 6), cy - 6, { n: 2, angle: -Math.PI / 2, spread: 0.6, speed: [20, 70], life: [0.25, 0.55], size: [4, 1], cols: [0xffffff, 0xffe46a, 0xff8a1f, 0xc03010], add: true, g: -60 });
+      if (!this.damageTile(tx, y, R.crate)) continue;
+      this.spawnFirePatch(cx, cy);
+      if (y === ty) P.t = Math.min(P.t, 0.3);
+    }
+  },
+  // expansion: ruin. A big blast of yours under solid ceiling brings some of it down: blocks drop a moment later
+  // (dust first) and crush what they land on, you included, like any block that falls.
+  caveIn(x, y) {
+    const R = TUNE.RUIN, now = this.time.now;
+    if (now < (this.caveT || 0) || this.solidAt(x, y)) return;
+    let top = null;
+    for (let d = 6; d <= R.caveReach; d += 2) if (this.solidAt(x, y - d)) { if (this.tileAt(Math.floor(x / TS), Math.floor((y - d) / TS)) === '#') top = (Math.floor((y - d) / TS) + 1) * TS; break; }
+    if (top === null) return;
+    this.caveT = now + R.caveGap;
+    const n = randi(R.caveN[0], R.caveN[1]), drops = [];
+    for (let i = 0; i < n; i++) {
+      const X = x + rand(-R.caveSpread, R.caveSpread);
+      if (this.solidAt(X, top + 8) || this.tileAt(Math.floor(X / TS), Math.floor((top - 2) / TS)) !== '#') continue;
+      drops.push(X); this.fxDust(X, top + 2, 6);
+    }
+    if (!drops.length) return;
+    Sfx.creak(); if (drops.length >= 2) BUS.emit('callout', 'CAVE-IN!');
+    this.time.delayedCall(R.caveDelay, () => {
+      for (const X of drops) {
+        if (this.solidAt(X, top + 8)) continue;
+        const fb = this.fblocks.getFirstDead(false); if (!fb) return;
+        fb.setTexture('fb_g').enableBody(true, X, top + 8, true, true);
+        fb.body.setSize(14, 14, true); fb.body.setAllowGravity(true);
+        fb.setVelocity(rand(-20, 20), 40); fb.setRotation(0); fb.body.setAngularVelocity(rand(-140, 140));
+        Object.assign(fb, { kind: 'g', t: 0, hits: new Set(), hitP: false });
+      }
+      this.shake(160, 0.004);
+    });
   },
   // The campaign's fire suppression: when an operation ends, a spray from overhead puts out every burning patch
   // and it steams out. Only the look: the patches are gone at once, as before. only: just the patches it picks.

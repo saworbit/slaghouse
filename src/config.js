@@ -141,6 +141,12 @@ const TUNE = {
   // much further (px) a blast reaches drums and gas cans. shrapnel: what a chunk of a body thrown faster than `speed` px/s does
   // to a foe it hits (speed is |vx| + |vy| just before), once per chunk, at most once per foe every `gap` ms, and not in its first `arm` s of flight.
   DEBRIS:  { gibs: 1.4, tile: 1.5, chain: 16, shrapnel: 3, speed: 300, arm: 0.12, gap: 500 },
+  // ---- expansion: ruin round. Fire eats crates: a burning patch does `crate` to each crate it touches every 0.35 s,
+  // and one that burns through drops its fire on whatever was under it. A drum leaves its fuel burning (drumFire).
+  // A blast of yours with a radius of caveR or more, within caveReach px under solid ceiling, shakes one to three
+  // blocks loose after caveDelay ms, up to caveSpread px either side; they crush like any falling block. One cave-in
+  // every caveGap ms at most.
+  RUIN:    { crate: 7, drumFire: true, caveR: 56, caveReach: 44, caveN: [1, 3], caveGap: 1500, caveDelay: 220, caveSpread: 30 },
   WALL:    { slide: 90, reach: 3, climbX: 55, jumpX: 110, crossX: 160, jumpK: 1.07, grace: 160, lock: 45 },
   // ---- ironclad round ----
   FLARE:   { cooldown: 700, speed: 330, burn: 6, dps: 10, igniteR: 22, lightR: 90, max: 4 },

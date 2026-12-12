@@ -7,6 +7,14 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Added
 
+- **Fire spreads and ceilings come down.** A burning patch eats the crates it touches, 7 every 0.35 s against a
+  crate's 55, and a crate that burns through drops its fire on whatever was under it. So fire walks along a row of
+  crates and down a stack, and the stack falls as it goes. A drum that goes off leaves its fuel burning where it
+  stood. A blast of yours with a radius of 56 px or more, within 44 px under solid ceiling, shakes one to three
+  blocks loose 0.22 s later; they crush what they land on like any falling block, you included, and a cave-in comes
+  at most every 1.5 s. The values are in `TUNE.RUIN`. `dev/playtest/ruin.js` checks a crate beside a patch, the
+  drum's fire and the cave-in with its gap, size and side; it does not check a crate under a patch, fire going
+  down a stack or how far the blocks spread.
 - **Weapons kill their own way**, cosmetic like the rest of the gore. Shot fans blood out the back and takes limbs.
   Blades open a foe across the cut. A rail, stake, drill or prism jets through to the wall behind and marks it. A
   kick, a stomp or a crusher spreads it along the floor. A blast sends eight jets to the walls. Fire and the lance
