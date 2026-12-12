@@ -27,6 +27,8 @@
 //   - the campaign bot against a crate stack its rail can't clear: it marks the spot blind and moves (#218)
 //   - the campaign bot at a burning patch on its route, and under a Slag Wyrm that skims or breaches: it waits at
 //     the fire's edge and the Wyrm's head misses it (#232)
+//   - the campaign bot firing at a foe in plain sight that takes no harm: it gives the spot up and moves (#239)
+//   - a Welder's turret left up when the last counted foe falls: it falls a moment later (#240)
 // Any page error or console error fails the run too. Exits 1 and names each failure.
 //   npm ci --prefix dev/playtest        (once: installs playwright-core, no browser download)
 //   node dev/playtest/run.mjs           (all checks, then eight Normal campaigns; seven must win)

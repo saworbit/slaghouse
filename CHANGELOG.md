@@ -535,6 +535,14 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Fixed
 
+- **A Welder's turret no longer outlives the wave.** Its turrets stayed up when it died and did not count toward the
+  wave, so one could shoot on into a cleared room and still be there when an act's lift left. When the last counted
+  foe falls, every foe that was built or called up now falls too, 0.2 s later and 0.12 s apart. Brutal seed 76 won
+  all ten operations and failed the campaign check on a turret left behind in Act 2 (#240).
+- **The campaign bot checked its line to a foe from 2 px below where its shots start**, at the body's middle rather
+  than the shoulder. At the edge of a deck that let the check clear a ledge corner every shot hit, and the bot stood
+  there firing for the rest of the run, as Brutal seed 52 did in operation 4. Sight now runs from the shoulder, and
+  a spot where clear shots have done no harm for 6 s is marked blind like one with no shot at all (#239).
 - **Closing the Lab controls in the frame they opened left the room paused** with no menu to resume from. Phaser
   queues a scene's pause until its next step, and the panel only resumed a scene that was already paused. It now
   goes by the run's own pause flag, so the resume queues behind the pause. This was the Lab menu check timing out at
