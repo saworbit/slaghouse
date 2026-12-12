@@ -3502,7 +3502,7 @@ Object.assign(GameScene.prototype, {
         for (let k = 0; k < 10; k++) { const th = k / 10 * Math.PI * 2; this.fx.emit(x, y, { n: 1, angle: th, spread: 0.1, speed: [80, 120], life: [0.15, 0.25], size: [2, 1], cols: [0xc8c0a8, 0x8a8070] }); }
         let caught = 0;
         for (const o of this.enemies.getChildren()) {
-          if (!o.alive || o.under || o.kind === 'wyrmseg' || o.kind === 'wraith') continue;
+          if (!o.alive || o.under || o.def.segment || o.kind === 'wraith') continue;
           if (Math.hypot(o.body.center.x - x, o.body.center.y - y) > W.radius + Math.max(o.body.halfWidth, o.body.halfHeight)) continue;
           const boss = o.def.boss || o.def.miniBoss;
           o.netT = boss ? W.hold * 0.4 : W.hold; o.netTick = 0; caught++;

@@ -1701,7 +1701,12 @@ const ELITE_COL = { armored: 0x9ab8d8, shielded: 0x46e6ff, volatile: 0xff6a20, r
 // sparks or fire to its blood burst, killShake is [ms, intensity] and killStop the hit stop in ms (120 / 45
 // otherwise), dropGun the icon its gun drops as (icon_rifle otherwise), winDelay holds the win that long when it's
 // the last foe, and skipOneLeft skips the ONE LEFT callout it would set off (#145). boss and miniBoss mark the bosses
-// and mini-bosses the shared rules leave out (#177; a boss with a title gets the expansion intro). The Smelter's own
+// and mini-bosses the shared rules leave out (#177; a boss with a title gets the expansion intro). intro is how an
+// older boss lands in warpIn (#220): card [name, subtitle] for the title card and boss bar, or minibar, call and shake
+// for a mini-boss's small bar, callout and shake; cam holds the camera that many px above it, and big is the
+// Smelter's long warp. part marks a piece of a boss (a Wyrm segment, an egg sac, a shield node): never an elite, and
+// harmless to touch under xbTouch. segment marks a length of a longer body: no HUD arrow, no multi-kill, and nets
+// pass it. ballProof kinds are passed over by the wrecking ball. The Smelter's own
 // exemptions are fields too: headCrit (a hit at the top of its body crits), anchored (nothing shoves, flattens, sweeps
 // up or sticks to it), slagproof (slag puddles and the tide don't light it), burn (how long fire lasts on it), chill
 // (how fast cryo chills it) and chillOnly (it chills but never freezes solid; the Gunship too).
@@ -1739,13 +1744,13 @@ const ENEMY = {
              gibs: ['g_blade', 'g_flesh1', 'g_flesh2', 'g_flesh3', 'g_chunk', 'g_bone', 'g_rib', 'g_chunk'], gibN: [11, 14], ragdoll: true },
   pyro: { key: 'pyro', frame0: 'idle', humanoid: true, setup: 'setupHumanoid', update: 'updateHumanoid', visuals: 'visPyro', death: 'deathPyro', fw: 18, fh: 24, bw: 11, bh: 20, hp: 60, speed: 100, sight: 300, touch: 8, kb: 0.8, dodge: 0.3, dodgeCd: 2, head: 'g_pmask',
           gibs: ['g_tank', 'g_flesh1', 'g_flesh2', 'g_flesh3', 'g_chunk', 'g_bone', 'g_rib', 'g_chunk'], gibN: [12, 15], ragdoll: true },
-  gunship: { key: 'gunship', frame0: 'g0', miniBoss: true, chillOnly: true, flier: true, setup: 'setupGunship', update: 'updateGunship', visuals: 'visGunship', death: 'deathGunship', fw: 56, fh: 24, bw: 48, bh: 18, hp: 500, sight: 700, touch: 15, kb: 0.02,
+  gunship: { key: 'gunship', frame0: 'g0', miniBoss: true, intro: { minibar: 'GUNSHIP', call: 'GUNSHIP INBOUND', shake: 0.008 }, barNotches: [0.5, 0.25], chillOnly: true, flier: true, setup: 'setupGunship', update: 'updateGunship', visuals: 'visGunship', death: 'deathGunship', fw: 56, fh: 24, bw: 48, bh: 18, hp: 500, sight: 700, touch: 15, kb: 0.02,
              gibs: ['g_plateL', 'g_plateL', 'g_plateL', 'g_jplate', 'g_jplate', 'g_wire', 'g_wire', 'g_shard', 'g_shard2', 'g_plate', 'g_core'], gibN: [20, 26], noGibs: true },
   screamer: { key: 'screamer', frame0: 's0', flier: true, setup: 'setupScreamer', update: 'updateScreamer', visuals: 'visScreamer', death: 'deathScreamer', fw: 14, fh: 12, bw: 10, bh: 9, hp: 18, sight: 300, touch: 0, kb: 1.4, gibs: ['g_skull', 'g_chunk', 'g_bone'], gibN: [4, 6] },
   warden: { key: 'warden', frame0: 'v0', flier: true, setup: 'setupWarden', update: 'updateWarden', visuals: 'visWarden', death: 'deathWarden', fw: 18, fh: 16, bw: 12, bh: 12, hp: 50, sight: 280, touch: 6, kb: 1.1, gibs: ['g_dish', 'g_plate', 'g_wire', 'g_plate', 'g_shard', 'g_shard2'], gibN: [8, 11] },
-  jugg: { key: 'jugg', frame0: 's0w0', miniBoss: true, chill: 0.45, setup: 'setupJugg', update: 'updateJugg', visuals: 'visJugg', death: 'deathJugg', fw: 32, fh: 30, bw: 20, bh: 26, hp: 420, sight: 320, touch: 20, kb: 0.1, head: 'g_jughelm',
+  jugg: { key: 'jugg', frame0: 's0w0', miniBoss: true, intro: { minibar: 'JUGGERNAUT', call: 'JUGGERNAUT', shake: 0.01 }, chill: 0.45, setup: 'setupJugg', update: 'updateJugg', visuals: 'visJugg', death: 'deathJugg', fw: 32, fh: 30, bw: 20, bh: 26, hp: 420, sight: 320, touch: 20, kb: 0.1, head: 'g_jughelm',
           gibs: ['g_jplate', 'g_jplate', 'g_jplate', 'g_plateL', 'g_plateL', 'g_flesh1', 'g_flesh2', 'g_flesh3', 'g_flesh1', 'g_bone', 'g_rib', 'g_chunk', 'g_chunk', 'g_core'], gibN: [24, 30] },
-  boss: { key: 'boss', frame0: 'w0', boss: true, headCrit: true, anchored: true, slagproof: true, burn: 0.5, chill: 0.25, chillOnly: true, setup: 'setupBoss', update: 'updateBoss', visuals: 'visBoss', death: 'deathBoss', fw: 48, fh: 44, bw: 32, bh: 38, hp: 900, sight: 900, touch: 22, kb: 0.05,
+  boss: { key: 'boss', frame0: 'w0', boss: true, intro: { card: ['THE SMELTER', 'FOUNDRY WARDEN'], big: true }, barNotches: [0.66, 0.33, 0.15], headCrit: true, anchored: true, slagproof: true, burn: 0.5, chill: 0.25, chillOnly: true, setup: 'setupBoss', update: 'updateBoss', visuals: 'visBoss', death: 'deathBoss', fw: 48, fh: 44, bw: 32, bh: 38, hp: 900, sight: 900, touch: 22, kb: 0.05,
           gibs: ['g_core', 'g_core', 'g_core', 'g_plateL', 'g_plateL', 'g_plateL', 'g_plateL', 'g_flesh1', 'g_flesh2', 'g_flesh3', 'g_flesh1', 'g_flesh2',
                  'g_bone', 'g_bone', 'g_rib', 'g_rib', 'g_jaw', 'g_shard', 'g_shard2', 'g_shard', 'g_plate', 'g_plate', 'g_chunk', 'g_chunk'], gibN: [34, 40], gibPower: 1.7, gibSpread: 18, winDelay: 1900 },
   // ---- overdrive round ----
@@ -1768,9 +1773,9 @@ const ENEMY = {
   gnat: { key: 'gnat', frame0: 'n0', flier: true, setup: 'setupGnat', update: 'updateGnat', marks: 'none', fw: 7, fh: 6, bw: 5, bh: 4, hp: 4, sight: 420, touch: 0, kb: 2, tiny: true, gibs: ['g_chunk'], gibN: [0, 1] },
   stitcher: { key: 'stitcher', frame0: 's0', flier: true, setup: 'setupStitcher', update: 'updateStitcher', visuals: 'visStitcher', death: 'deathStitcher', fw: 18, fh: 16, bw: 12, bh: 12, hp: 55, sight: 300, touch: 6, kb: 1.1, mech: true,
               gibs: ['g_needle', 'g_needle', 'g_plate', 'g_wire', 'g_skull', 'g_shard'], gibN: [9, 12] },
-  wyrm: { key: 'wyrm', frame0: 'c', miniBoss: true, flier: true, setup: 'setupWyrm', update: 'updateWyrm', visuals: 'visWyrm', death: 'deathWyrm', fw: 28, fh: 26, bw: 18, bh: 18, hp: 700, sight: 900, touch: 0, kb: 0.02, noClip: true, noFreeze: true,
+  wyrm: { key: 'wyrm', frame0: 'c', miniBoss: true, flier: true, intro: { minibar: 'SLAG WYRM', call: 'SLAG WYRM', shake: 0.01 }, bossContact: 'wyrmTouch', setup: 'setupWyrm', update: 'updateWyrm', visuals: 'visWyrm', death: 'deathWyrm', fw: 28, fh: 26, bw: 18, bh: 18, hp: 700, sight: 900, touch: 0, kb: 0.02, noClip: true, noFreeze: true,
           gibs: ['g_wyrmplate', 'g_wyrmplate', 'g_wormseg', 'g_wormseg', 'g_tooth', 'g_tooth', 'g_tooth', 'g_flesh1', 'g_flesh2', 'g_flesh3', 'g_core', 'g_core', 'g_chunk'], gibN: [20, 26] },
-  wyrmseg: { key: 'wyrmseg', frame0: 'a', miniBoss: true, flier: true, setup: 'setupWyrmseg', update: 'updateWyrmseg', visuals: 'visWyrm', fw: 20, fh: 20, bw: 14, bh: 14, hp: 99999, sight: 900, touch: 0, kb: 0, noClip: true, noFreeze: true,
+  wyrmseg: { key: 'wyrmseg', frame0: 'a', miniBoss: true, flier: true, part: true, segment: true, ballProof: true, bossArmour: 'wyrmsegArmour', bossContact: 'wyrmTouch', setup: 'setupWyrmseg', update: 'updateWyrmseg', visuals: 'visWyrm', fw: 20, fh: 20, bw: 14, bh: 14, hp: 99999, sight: 900, touch: 0, kb: 0, noClip: true, noFreeze: true,
              gibs: ['g_wyrmplate', 'g_wormseg', 'g_flesh1', 'g_chunk', 'g_wormseg'], gibN: [5, 7] },
   // ---- furnace round ----
   buzzsaw: { key: 'buzzsaw', frame0: 'z0', flier: true, setup: 'setupBuzzsaw', update: 'updateBuzzsaw', visuals: 'visBuzzsaw', marks: 'none', death: 'deathBuzzsaw', fw: 16, fh: 16, bw: 12, bh: 12, hp: 50, sight: 420, touch: 0, kb: 0, mech: true, gibs: ['g_shard', 'g_shard2', 'g_shard', 'g_eye', 'g_wire'], gibN: [8, 10] },
@@ -1821,7 +1826,7 @@ const ENEMY = {
   shellback: { key: 'shellback', frame0: 'w0', setup: 'setupShellback', update: 'updateShellback', fw: 22, fh: 16, bw: 18, bh: 12, hp: 110, speed: 40, sight: 360, touch: 12, kb: 0.3, gibs: ['g_flesh1', 'g_chunk', 'g_plate', 'g_shard'], gibN: [9, 12] },
   shinobi: { key: 'shinobi', frame0: 'w0', setup: 'setupShinobi', update: 'updateShinobi', fw: 16, fh: 22, bw: 10, bh: 18, hp: 55, speed: 120, sight: 460, touch: 8, kb: 0.8, gibs: ['g_flesh1', 'g_flesh2', 'g_chunk', 'g_bone'], gibN: [9, 12] },
   thundercloud: { key: 'thundercloud', frame0: 'c0', flier: true, setup: 'setupThundercloud', update: 'updateThunder', visuals: 'visThundercloud', fw: 26, fh: 14, bw: 22, bh: 10, hp: 70, speed: 60, sight: 520, touch: 0, kb: 0.3, mech: true, gibs: ['g_plate', 'g_wire', 'g_shard'], gibN: [6, 9] },
-  foreman: { key: 'foreman', frame0: 'w0', boss: true, setup: 'setupForeman', update: 'updateForeman', visuals: 'visForeman', death: 'deathForeman', fw: 44, fh: 36, bw: 34, bh: 30, hp: 1400, speed: 40, sight: 1200, touch: 18, kb: 0.04, mech: true, noFreeze: true, gibs: ['g_plate', 'g_plate', 'g_wire', 'g_shard', 'g_shard2'], gibN: [18, 24] },
+  foreman: { key: 'foreman', frame0: 'w0', boss: true, intro: { card: ['THE FOREMAN', 'YARD BOSS'], cam: 30 }, barNotches: [0.6, 0.25], setup: 'setupForeman', update: 'updateForeman', visuals: 'visForeman', death: 'deathForeman', fw: 44, fh: 36, bw: 34, bh: 30, hp: 1400, speed: 40, sight: 1200, touch: 18, kb: 0.04, mech: true, noFreeze: true, gibs: ['g_plate', 'g_plate', 'g_wire', 'g_shard', 'g_shard2'], gibN: [18, 24] },
   vortex: { key: 'vortex', frame0: 'v0', flier: true, setup: 'setupVortex', update: 'updateVortex', visuals: 'visVortex', fw: 18, fh: 18, bw: 14, bh: 14, hp: 80, speed: 45, sight: 460, touch: 8, kb: 0.4, mech: true, gibs: ['g_plate', 'g_wire', 'g_shard', 'g_shard2'], gibN: [7, 10] },
   pylon: { key: 'pylon', frame0: 'p0', setup: 'setupPylon', update: 'updatePylon', visuals: 'visPylon', fw: 16, fh: 28, bw: 12, bh: 26, hp: 100, speed: 0, sight: 420, touch: 6, kb: 0, mech: true, gibs: ['g_plate', 'g_wire', 'g_wire', 'g_shard'], gibN: [8, 11] },
   scavenger: { key: 'scavenger', frame0: 'w0', setup: 'setupScavenger', update: 'updateScavenger', fw: 20, fh: 18, bw: 14, bh: 14, hp: 60, speed: 110, sight: 400, touch: 10, kb: 0.8, gibs: ['g_flesh1', 'g_flesh2', 'g_chunk', 'g_bone'], gibN: [9, 12] },
@@ -1879,9 +1884,9 @@ const ENEMY = {
   conductor: { key: 'conductor', frame0: '1i', flier: true, boss: true, barNotches: [0.66, 0.33], title: ['THE CONDUCTOR', 'LIVE WIRE'], setup: 'setupConductor', update: 'updateConductor', visuals: 'visConductor', death: 'deathConductor',
                bossArmour: 'xbArmour', bossContact: 'xbTouch', fw: 40, fh: 48, bw: 22, bh: 34, hp: 1200, sight: 1400, touch: 12, kb: 0, mech: true, noClip: true, noFreeze: true,
                gibs: ['g_glass', 'g_glass2', 'g_xcoil', 'g_xcoil', 'g_wire', 'g_wire', 'g_plate', 'g_shard'], gibN: [22, 28], gibPower: 1.5, gibSpread: 12, winDelay: 1900 },
-  eggsac: { key: 'eggsac', frame0: 'e0', setup: 'setupEggsac', update: 'updateEggsac', death: 'deathEggsac', bossContact: 'xbTouch', fw: 14, fh: 16, bw: 10, bh: 13, hp: 30, sight: 400, touch: 0, kb: 0.3,
+  eggsac: { key: 'eggsac', frame0: 'e0', part: true, setup: 'setupEggsac', update: 'updateEggsac', death: 'deathEggsac', bossContact: 'xbTouch', fw: 14, fh: 16, bw: 10, bh: 13, hp: 30, sight: 400, touch: 0, kb: 0.3,
             gibs: ['g_egg', 'g_egg', 'g_flesh1', 'g_chunk'], gibN: [5, 7], skipOneLeft: true },
-  eyenode: { key: 'eyenode', frame0: 'n0', flier: true, setup: 'setupEyenode', update: 'updateEyenode', death: 'deathEyenode', bossContact: 'xbTouch', fw: 14, fh: 14, bw: 10, bh: 10, hp: 110, sight: 600, touch: 0, kb: 0,
+  eyenode: { key: 'eyenode', frame0: 'n0', flier: true, part: true, ballProof: true, setup: 'setupEyenode', update: 'updateEyenode', death: 'deathEyenode', bossContact: 'xbTouch', fw: 14, fh: 14, bw: 10, bh: 10, hp: 110, sight: 600, touch: 0, kb: 0,
              mech: true, noClip: true, noFreeze: true, gibs: ['g_emitter', 'g_shard', 'g_wire'], gibN: [5, 7], skipOneLeft: true },
 };
 const KEEPER_HOP = 290;                             // ranged keepers' hop when blocked: clears the 3-tile step stepOk lets them take (48 px needs 277 at gravity 800)
@@ -1954,8 +1959,8 @@ const DRONE_SLOTS = [[-95, -60], [95, -60], [-60, -95], [60, -95], [-125, -30], 
 // never by kind (#177), so a new boss needs only its record plus RUSH / OT_BOSSES.
 const BOSSY = Object.keys(ENEMY).filter(k => ENEMY[k].boss || ENEMY[k].miniBoss);
 const SWARM_SKIP = new Set(BOSSY);                 // SWARM never doubles (or thins) a boss
-const NO_ELITE = new Set([...BOSSY, 'hive', 'turret', 'mimic', 'echo', 'burrower', 'gnat', 'slagling', 'slagmid', 'slagbit', 'demo', 'mirage', 'clinger',
-  'eggsac', 'eyenode']);
+const NO_ELITE = new Set([...BOSSY, ...Object.keys(ENEMY).filter(k => ENEMY[k].part),   // nor a boss's parts
+  'hive', 'turret', 'mimic', 'echo', 'burrower', 'gnat', 'slagling', 'slagmid', 'slagbit', 'demo', 'mirage', 'clinger']);
 const MOD_CARDS = { dark: 'BLACKOUT :: STAY IN THE LIGHT', slag: 'SLAG RAIN :: WATCH THE SKY', lowg: 'LOW GRAVITY :: MIND THE HANG TIME', melt: 'MELTDOWN :: THE FLOOR IS SLAG' };
 const POSTFX = { on: (() => { try { return localStorage.getItem('slaghouse.postfx') !== '0'; } catch (err) { return true; } })() };   // V toggles bloom / warp / grading
 const STYLE_RANKS = [
@@ -1975,7 +1980,13 @@ const DEG = Math.PI / 180;
 // Cosmetic randomness. An effect that changes nothing in play (a spark, a glint, a HUD wobble) draws from this
 // generator instead of Math.random, so the seeded campaign runs, which seed Math.random, play out the same with or
 // without it. Never use it for anything that moves, hurts or decides.
-const fxRandom = (() => { let s = 0x2f6b9d1; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
+// fxRandom.seed(n) restarts it; only dev/playtest/dump.js calls that, so two builds draw the same effects (#217).
+const fxRandom = (() => {
+  let s = 0x2f6b9d1;
+  const f = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  f.seed = n => { s = n | 0; };
+  return f;
+})();
 const crand = (a, b) => a + fxRandom() * (b - a);
 const cpick = arr => arr[(fxRandom() * arr.length) | 0];
 function hash2(x, y) {
@@ -9883,11 +9894,6 @@ class GameScene extends Phaser.Scene {
   damageEnemy(e, dmg, dx, dy, src, hs) {
     if (!e.alive || e.under) return;                                     // a burrowed worm can't be touched
     const dmg0 = dmg;                                                    // the raw hit: what a tether passes on (the linked foe runs its own modifiers)
-    if (e.kind === 'wyrmseg') {                                          // wyrm body: its armour passes 60% on to the head
-      e.flashT = 0.08;
-      if (e.head && e.head.alive) this.damageEnemy(e.head, dmg * TUNE.WYRM.segTake, dx, dy, src, false);
-      return;
-    }
     if (e.def.bossArmour) { dmg = this[e.def.bossArmour](e, dmg, dx, dy, src); if (dmg <= 0) return; }   // an expansion boss's shield, plating or open core
     if (e.kind === 'orbiter' && (dx || dy) && !['burn', 'gas', 'rocket', 'crush'].includes(src)) {   // a plate between it and the shot eats it
       const ia = Math.atan2(-dy, -dx), np = e.plates.length;
@@ -10169,7 +10175,7 @@ class GameScene extends Phaser.Scene {
       return;
     }
     this.flushDmg(e, e.lastHs ? 'Y' : 'R');
-    if (!e.summoned && e.kind !== 'wyrmseg') this.multiKill(now0);
+    if (!e.summoned && !e.def.segment) this.multiKill(now0);
     if (isHumanoid(e) && !this.lab?.stationary) this.allyDown(e, now0);
     const grounded = b.blocked.down || b.touching.down, playerAir = !(this.player.body.blocked.down || this.player.body.touching.down);
     if (e.juggleUntil > now0 && !grounded) this.juggleKill(e);           // finished in the air after a quake threw it up
@@ -10290,7 +10296,7 @@ class GameScene extends Phaser.Scene {
   // Five bosses for BOSS RUSH, OVERTIME's boss slot and the Lab's Boss Chamber, never the campaign: THE CRUCIBLE,
   // THE GRINDER, THE HIVE QUEEN, THE OVERSEER and THE CONDUCTOR. Each breaks into phase two at 66% and phase three at
   // 33% (the boss bar's notches) with a stagger, a callout and flying debris, telegraphs every attack (an outline, a
-  // mark on the floor, a line to where it strikes), gets the letterbox intro from warpIn (xbIntro) and goes down in
+  // mark on the floor, a line to where it strikes), gets the letterbox intro from warpIn (bossIntro) and goes down in
   // rolling blasts that take whatever it summoned with it (xbDeath). Their floor hazards (slag waves and pools, ruts,
   // live floor, saw blades, ball lightning) live in this.xb, made by the first of them to spawn and run by updateXb;
   // each hazard keeps its boss and goes harmless when that boss falls.
@@ -10332,9 +10338,15 @@ class GameScene extends Phaser.Scene {
     o.body.reset(x, y); Object.assign(o, { summoned: true, aggro: true, aggroT: 99, owner });
     return o;
   }
-  xbIntro(e) {                                                          // warpIn: the title card and the camera held on it
-    this.boss = e; BUS.emit('boss', ...e.def.title); BUS.emit('flash', 0.35); this.shake(500, 0.012); Sfx.roar();
-    this.camFocus = { x: e.x, y: e.y - 20, until: this.time.now + 2400 };
+  // warpIn: a boss or mini-boss lands. Its record's intro says how (#220): card is [name, subtitle] for the title card
+  // and the boss bar, or minibar the small bar's name with call the callout and shake its strength; cam holds the
+  // camera that many px above it; big is the Smelter's long warp, which has shaken and held the camera already.
+  bossIntro(e, I) {
+    this.boss = e;
+    if (I.card) { BUS.emit('boss', ...I.card); BUS.emit('flash', 0.35); this.shake(500, 0.012); }
+    else { BUS.emit('minibar', I.minibar); BUS.emit('callout', I.call); this.shake(400, I.shake); }
+    if (!I.big) Sfx.roar();
+    if (I.cam) this.camFocus = { x: e.x, y: e.y - I.cam, until: this.time.now + 2400 };
   }
   xbBreak(e, now, call, gibs, col, meat) {                              // a phase break: it staggers, sheds parts and roars
     const b = e.body, cx = b.center.x, cy = b.center.y;
@@ -11302,7 +11314,12 @@ class GameScene extends Phaser.Scene {
     s.setVelocity(e.vx * 0.3 + rand(-60, 60), rand(-120, 20)); Object.assign(s, { px: e.hx, py: e.hy, rain: false }); s.glow.setVisible(true);
     Sfx.ignite();
   }
-  wyrmTouch(part) {
+  wyrmsegArmour(e, dmg, dx, dy, src) {                                  // bossArmour: a body segment's armour passes 60% on to the head
+    e.flashT = 0.08;
+    if (e.head && e.head.alive) this.damageEnemy(e.head, dmg * TUNE.WYRM.segTake, dx, dy, src, false);
+    return 0;
+  }
+  wyrmTouch(p, part) {                                                  // bossContact, for the head and every segment
     const h = part.kind === 'wyrm' ? part : part.head;
     if (!h || !h.alive || part.under || (h.ai !== 'leap' && h.ai !== 'sink')) return;
     const now = this.time.now; if (now < (h.touchCd || 0)) return;
@@ -12247,7 +12264,7 @@ class GameScene extends Phaser.Scene {
   warpIn(kind, [cx, cy], air, elite) {
     if (this.state === 'dead') return;
     const x = cx * TS + 8, y = air ? cy * TS + 16 : (cy + 1) * TS;
-    const big = kind === 'boss';
+    const big = !!ENEMY[kind].intro?.big;                                // the Smelter: a wide beam, and the camera on it before it lands
     const beam = this.add.image(x, y, 'beam').setOrigin(0.5, 1).setBlendMode(ADD).setTint(big ? 0xff8a20 : 0xff50d0).setAlpha(0).setScale(big ? 5 : 1.2, big ? 2 : 1.4).setDepth(17);
     this.tweens.add({ targets: beam, alpha: 0.9, scaleX: big ? 3 : 0.6, duration: big ? 1300 : 700, ease: 'Quad.easeIn' });
     this.spawnLight(x, y - 16, 'ring', big ? 0xffa040 : 0xff80e0, big ? 4 : 1.4, 0.2, 0.8, big ? 1.3 : 0.7);
@@ -12267,12 +12284,8 @@ class GameScene extends Phaser.Scene {
       if (this.mutator === 'swarm' && !SWARM_SKIP.has(kind)) { e.def = Object.assign({}, e.def, { hp: e.def.hp * 0.67 }); e.hp = e.def.hp; }
       if (elite) this.makeElite(e, elite);
       if (isHumanoid(e)) { e.lkx = this.player.x; e.lky = this.player.y; e.lkT = now; this.alertHumanoid(e, now, false); }
-      if (big) { this.boss = e; BUS.emit('boss', 'THE SMELTER', 'FOUNDRY WARDEN'); BUS.emit('flash', 0.35); this.shake(500, 0.012); }
-      if (kind === 'jugg') { this.boss = e; BUS.emit('minibar', 'JUGGERNAUT'); BUS.emit('callout', 'JUGGERNAUT'); this.shake(400, 0.01); Sfx.roar(); }
-      if (kind === 'foreman') { this.boss = e; BUS.emit('boss', 'THE FOREMAN', 'YARD BOSS'); BUS.emit('flash', 0.35); this.shake(500, 0.012); Sfx.roar(); this.camFocus = { x: e.x, y: e.y - 30, until: this.time.now + 2400 }; }
-      if (kind === 'wyrm') { this.boss = e; BUS.emit('minibar', 'SLAG WYRM'); BUS.emit('callout', 'SLAG WYRM'); this.shake(400, 0.01); Sfx.roar(); }
-      if (kind === 'gunship') { this.boss = e; BUS.emit('minibar', 'GUNSHIP'); BUS.emit('callout', 'GUNSHIP INBOUND'); this.shake(400, 0.008); Sfx.roar(); }
-      if (e.def.title) this.xbIntro(e);                                   // the expansion bosses: title card, boss bar, camera
+      const intro = e.def.intro || (e.def.title && { card: e.def.title, cam: 20 });   // an expansion boss's title is its card
+      if (intro) this.bossIntro(e, intro);
       this.spawnLight(x, e.y, 'glow', 0xff60e0, 1.5, 3.5, 1, 0.3);
       this.spawnLight(e.x, e.y, e.def.key + '_w', 0xffffff, 1.6, 1, 1, 0.25, e.fr, e.flipX);
       this.fx.emit(x, e.y, { n: 24, speed: [40, 180], life: [0.3, 0.7], size: [3, 1], cols: [0xffffff, 0xffa0f0, 0xff40c0], add: true, drag: 2 });
@@ -12378,7 +12391,6 @@ class GameScene extends Phaser.Scene {
     if (e.kind === 'screamer') { if (e.ai === 'dive') this.screamerBoom(e); return; }
     if (e.kind === 'cloaker') return;                                  // it only hurts when it means to (the strike)
     if (e.kind === 'gnat') { if (this.hurtPlayer(TUNE.GNAT.sting, e.x, { knock: false, srcY: e.y })) { e.hp = 0; this.killEnemy(e, 0, 0, 'sting'); } return; }   // stings and dies
-    if (e.kind === 'wyrm' || e.kind === 'wyrmseg') { this.wyrmTouch(e); return; }
     if (e.tbHeld || e.netT > 0 || e.kind === 'claw' || e.kind === 'echo') return;   // held in a beam or a net, it bites nobody; the claw hurts by grabbing; the echo only shoots
     if (e.def.contact && this[e.def.contact](e, p)) return;            // its own touch (a blast, a clamp, a rake) instead of the bite
     if (e.kind === 'pilferer') { if (e.ai === 'seek') this.pilfer(e); return; }
@@ -16526,7 +16538,7 @@ Object.assign(GameScene.prototype, {
         for (let k = 0; k < 10; k++) { const th = k / 10 * Math.PI * 2; this.fx.emit(x, y, { n: 1, angle: th, spread: 0.1, speed: [80, 120], life: [0.15, 0.25], size: [2, 1], cols: [0xc8c0a8, 0x8a8070] }); }
         let caught = 0;
         for (const o of this.enemies.getChildren()) {
-          if (!o.alive || o.under || o.kind === 'wyrmseg' || o.kind === 'wraith') continue;
+          if (!o.alive || o.under || o.def.segment || o.kind === 'wraith') continue;
           if (Math.hypot(o.body.center.x - x, o.body.center.y - y) > W.radius + Math.max(o.body.halfWidth, o.body.halfHeight)) continue;
           const boss = o.def.boss || o.def.miniBoss;
           o.netT = boss ? W.hold * 0.4 : W.hold; o.netTick = 0; caught++;
@@ -17573,7 +17585,7 @@ Object.assign(GameScene.prototype, {
   },
   xbTouch(p, e) {                                                       // onTouchEnemy: what touching each of them costs you
     const now = this.time.now, b = e.body;
-    if (e.kind === 'eggsac' || e.kind === 'eyenode' || now < (e.touchT || 0)) return;
+    if (e.def.part || now < (e.touchT || 0)) return;
     const roll = e.kind === 'grinder' && e.ai === 'roll', dive = e.kind === 'queen' && e.ai === 'dive';
     if (!this.hurtPlayer(roll ? TUNE.GRINDER.touch : dive ? TUNE.QUEEN.diveDmg : e.def.touch, b.center.x, { srcY: b.center.y })) return;
     e.touchT = now + 600;
@@ -24347,7 +24359,7 @@ Object.assign(GameScene.prototype, {
     if (sp < 60) return;
     const ux = vx / sp, uy = vy / sp;
     for (const e of this.enemies.getChildren()) {
-      if (!e.alive || e.under || e.kind === 'wyrmseg' || e.kind === 'eyenode') continue;   // the Overseer's nodes are yours to break
+      if (!e.alive || e.under || e.def.ballProof) continue;   // the Wyrm's segments, and the Overseer's nodes are yours to break
       const b = e.body, qx = clamp(bx, b.left, b.right), qy = clamp(by, b.top, b.bottom);
       if (Math.hypot(qx - bx, qy - by) > R0 || (W.hit.get(e) || 0) > now) continue;
       W.hit.set(e, now + 700);
@@ -25736,7 +25748,7 @@ class HudScene extends Phaser.Scene {
     if (gs.state === 'play' && (gs.activeHostiles() <= 5 || (gs.boss && gs.boss.alive))) {
       let n = 0;
       for (const e of gs.enemies.getChildren()) {
-        if (!e.alive || n >= 8 || e.def.tiny || e.kind === 'wyrmseg') continue;
+        if (!e.alive || n >= 8 || e.def.tiny || e.def.segment) continue;
         const big = e === gs.boss;
         if (gs.activeHostiles() > 5 && !big) continue;
         const [sx, sy] = e.under ? toS(e.ux, e.floorY - 8) : toS(e.body.center.x, e.body.center.y);
@@ -26094,7 +26106,6 @@ class HudScene extends Phaser.Scene {
     this.polHp = this.hp; this.polHpK = 0; this.polHpHeal = false; this.polBeat = 0; this.polHeartT = 0; this.polDub = -1;
     this.polW = this.weapon; this.polWT = 1; this.polBloom = 0; this.polXTint = -1; this.polGrade = false; this.polGradeT = 1;
     this.polPerkOn = false; this.polPickT = 1; this.polPickX = 0; this.polPickY = 0; this.polBossRef = null; this.polPOn = false;
-    this.polNotchTab = { boss: [0.66, 0.33, 0.15], foreman: [0.6, 0.25], gunship: [0.5, 0.25] };   // where each boss changes phase; a new boss can set barNotches on its record
   }
   polSlideY(y) {                                                       // drawPause: the highlight bar glides to the pick
     const rdt = Math.min(this.game.loop.delta, 50) / 1000;
@@ -26102,7 +26113,7 @@ class HudScene extends Phaser.Scene {
     return Math.round(this.polPY);
   }
   polBossBar(b, frac, dt) {                                            // drawBoss, every frame a boss is up
-    const g = this.g, x = 336, y = 18, w = 408, notches = b.def.barNotches || this.polNotchTab[b.kind] || [];
+    const g = this.g, x = 336, y = 18, w = 408, notches = b.def.barNotches || [];   // where the boss changes phase
     if (this.polBossRef !== b) { this.polBossRef = b; this.polBossIn = 0; this.polBossF = frac; this.bossDisp = frac; this.polChip = 0; this.polBossHit = 0; this.polJolt = 0; this.polNotch = notches.map(n => frac <= n ? 0 : -1); }
     this.polBossIn = Math.min(1, this.polBossIn + dt / 0.8);
     if (frac < this.polBossF - 1e-4) { this.polChip = 0.5; this.polBossHit = 0.1; this.polJolt = Math.min(0.35, this.polJolt + (this.polBossF - frac) * 8); }   // a hit: hold the trail, flash, jolt by the chunk lost
