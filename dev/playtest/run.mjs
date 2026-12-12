@@ -1057,7 +1057,7 @@ try {
     g.time.removeAllEvents(); g.wave = 1; g.enemiesLeft = 1;
     for (const k of g.pickups) k.taken = true;
     for (let ty = decks ? 9 : 22; ty <= 24; ty++) for (let tx = 2; tx <= 37; tx++) if ((decks ? 'x=g' : 'x').includes(g.grid[ty][tx])) g.grid[ty][tx] = '.';
-    g.breakDirty = true; g.rebuildNav();
+    g.breakDirty = g.onewayDirty = true; g.rebuildNav();               // the girders' one-way bodies go with them
     return g;
   };
   await check('a campaign bot waits at the edge of a burning patch on its way to a foe, then hurts the foe (#232)', async ctx => {
