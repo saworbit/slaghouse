@@ -7,6 +7,19 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Added
 
+- `compare.mjs` now watches what each kind does, not only how it spawns, draws and dies (#217). A new `act` case
+  aggroes the kind 7 tiles from a still player on a cleared floor and runs the game for 4 seconds (8 for a boss or
+  mini-boss, from 13 tiles), listing every enemy bullet, bolt and projectile with its frame, texture, body size,
+  velocity and life, and each hit, blast and summon. Shrinking the Sniper's bullet from 4 px to 3 is reported as one
+  line on one kind. `fxRandom.seed(n)` restarts the cosmetic stream, and the dump seeds it per case, which stops the
+  pylon and the Conductor from differing between two loads of the same build. A full run takes about 50 seconds.
+- A play-test check for the campaign bot's harmless-rail-shot rule: with a grunt behind a stack of loose crates ten
+  deep, the bot must mark its spot blind, leave it within 6 s and then hurt the grunt. It fails with the rule's
+  condition put back to `!target` (#218).
+- `run.mjs --only=<text>` runs only the checks whose names contain the text, with `|` between alternatives, so one
+  check can be worked on without waiting for the rest: `node dev/playtest/run.mjs --quick --only='#189'` runs the four
+  route checks in a few seconds. It works with `--quick`, `--campaign`, `--lab` and `--lab-sweep`, and a filter that
+  matches no check exits with status 2 (#219).
 - A static check that every AAC clip in `sfx_bank_aac.js` and `music_bank_aac.js` carries the MP4 edit list that skips
   AAC's encoder priming, so a one-shot starts on time where Ogg Opus won't decode. It also checks that the priming
   (1024 samples, 21 ms) is shorter than each looping track's 100 ms pad, so a decoder that ignored the edit list still
@@ -178,10 +191,17 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 - `node dev/playtest/compare.mjs [ref]` runs the working tree and a git ref (default `origin/main`) side by side and
   lists every enemy kind whose spawn, drawing in any AI state or death came out different, and how. Each kind is
   spawned three ways, drawn in every AI state and killed seventeen ways on seeded, pinned clocks, so two identical
-  builds report nothing. It takes about 40 seconds. The play-test README has the repeatability rules. (#147)
+  builds report nothing. It takes about 50 seconds since #217 added the act cases. The play-test README has the repeatability rules. (#147)
 
 ### Changed
 
+- The older bosses' warp-in intros and the boss-part checks are on the `ENEMY` records (#220). The Smelter, THE
+  FOREMAN, the Juggernaut, the Slag Wyrm and the Gunship each carry an `intro`, and `warpIn` reads it through one
+  `bossIntro`, which the expansion bosses' `title` uses too, so it has no branch per kind. Their phase marks are
+  `barNotches` on the records, and the HUD's own table is gone. Wyrm segments, egg sacs and shield nodes are marked
+  `part`, with `segment` and `ballProof` for the rules that named them, and a segment's armour and the Wyrm's touch
+  are its `bossArmour` and `bossContact`. No shared rule names `wyrmseg`, `eyenode` or `eggsac` now. Nothing plays
+  differently: the pinned campaigns and a 40-seed Brutal sweep replay line for line.
 - `GameScene` is split across five parts of `src/` (#166). The class stays in `game.js` with its setup, update loop,
   damage, run flow and shared AI, and four new parts add plain methods to it with `Object.assign(GameScene.prototype,
   { ... })`: `game-weapons.js`, `game-enemies.js` (every method an `ENEMY` record names, and the humanoid `think`
@@ -464,6 +484,15 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Fixed
 
+- The campaign bot burns less and reads the Slag Wyrm. It kept stepping out of a puddle and following its route
+  straight back in, a fire tick each lap: it now stops at the edge of burning ground. A falling slag drop's landing
+  spot counts as burning, and while a Slag Rain shower falls it prefers spots under a ceiling, a deck or a grating
+  (#215). The Wyrm's eruption column, or the whole floor it skims, is a hazard from the start of its tell; the bot hops
+  a skim and waits for a buried Wyrm on a deck too short to skim (#216). It no longer forgets its foe, its stall clock,
+  blind spots and passed-over medkits each time a broken tile rebuilds the nav graph, which had kept the
+  harmless-rail-shot rule from ever firing on a crate stack (#218). And the walk to a route station now counts for
+  little, so it can't park beside a lift with crates in the way. A 40-seed Brutal sweep (seeds 1 to 40) wins 40, up
+  from 38: seeds 32 and 35 now clear, and every CI pin on both difficulties still wins.
 - The campaign bot no longer chases a medkit it can't reach for the rest of a run. A medkit it gets no closer to for
   5 s is passed over for 30 s. On Brutal seed 28 a jump to a medkit in the Melt Floor's top left kept failing, so the
   bot stayed there through all of Blackout with its foes out of sight; it now clears Blackout in under a minute. A new

@@ -10,7 +10,13 @@ const DEG = Math.PI / 180;
 // Cosmetic randomness. An effect that changes nothing in play (a spark, a glint, a HUD wobble) draws from this
 // generator instead of Math.random, so the seeded campaign runs, which seed Math.random, play out the same with or
 // without it. Never use it for anything that moves, hurts or decides.
-const fxRandom = (() => { let s = 0x2f6b9d1; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
+// fxRandom.seed(n) restarts it; only dev/playtest/dump.js calls that, so two builds draw the same effects (#217).
+const fxRandom = (() => {
+  let s = 0x2f6b9d1;
+  const f = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  f.seed = n => { s = n | 0; };
+  return f;
+})();
 const crand = (a, b) => a + fxRandom() * (b - a);
 const cpick = arr => arr[(fxRandom() * arr.length) | 0];
 function hash2(x, y) {

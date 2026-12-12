@@ -2681,7 +2681,7 @@ Object.assign(GameScene.prototype, {
     if (sp < 60) return;
     const ux = vx / sp, uy = vy / sp;
     for (const e of this.enemies.getChildren()) {
-      if (!e.alive || e.under || e.kind === 'wyrmseg' || e.kind === 'eyenode') continue;   // the Overseer's nodes are yours to break
+      if (!e.alive || e.under || e.def.ballProof) continue;   // the Wyrm's segments, and the Overseer's nodes are yours to break
       const b = e.body, qx = clamp(bx, b.left, b.right), qy = clamp(by, b.top, b.bottom);
       if (Math.hypot(qx - bx, qy - by) > R0 || (W.hit.get(e) || 0) > now) continue;
       W.hit.set(e, now + 700);
