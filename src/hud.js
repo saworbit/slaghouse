@@ -344,7 +344,7 @@ class HudScene extends Phaser.Scene {
     if (gs.state === 'play' && (gs.activeHostiles() <= 5 || (gs.boss && gs.boss.alive))) {
       let n = 0;
       for (const e of gs.enemies.getChildren()) {
-        if (!e.alive || n >= 8 || e.def.tiny || e.kind === 'wyrmseg') continue;
+        if (!e.alive || n >= 8 || e.def.tiny || e.def.segment) continue;
         const big = e === gs.boss;
         if (gs.activeHostiles() > 5 && !big) continue;
         const [sx, sy] = e.under ? toS(e.ux, e.floorY - 8) : toS(e.body.center.x, e.body.center.y);
@@ -702,7 +702,6 @@ class HudScene extends Phaser.Scene {
     this.polHp = this.hp; this.polHpK = 0; this.polHpHeal = false; this.polBeat = 0; this.polHeartT = 0; this.polDub = -1;
     this.polW = this.weapon; this.polWT = 1; this.polBloom = 0; this.polXTint = -1; this.polGrade = false; this.polGradeT = 1;
     this.polPerkOn = false; this.polPickT = 1; this.polPickX = 0; this.polPickY = 0; this.polBossRef = null; this.polPOn = false;
-    this.polNotchTab = { boss: [0.66, 0.33, 0.15], foreman: [0.6, 0.25], gunship: [0.5, 0.25] };   // where each boss changes phase; a new boss can set barNotches on its record
   }
   polSlideY(y) {                                                       // drawPause: the highlight bar glides to the pick
     const rdt = Math.min(this.game.loop.delta, 50) / 1000;
@@ -710,7 +709,7 @@ class HudScene extends Phaser.Scene {
     return Math.round(this.polPY);
   }
   polBossBar(b, frac, dt) {                                            // drawBoss, every frame a boss is up
-    const g = this.g, x = 336, y = 18, w = 408, notches = b.def.barNotches || this.polNotchTab[b.kind] || [];
+    const g = this.g, x = 336, y = 18, w = 408, notches = b.def.barNotches || [];   // where the boss changes phase
     if (this.polBossRef !== b) { this.polBossRef = b; this.polBossIn = 0; this.polBossF = frac; this.bossDisp = frac; this.polChip = 0; this.polBossHit = 0; this.polJolt = 0; this.polNotch = notches.map(n => frac <= n ? 0 : -1); }
     this.polBossIn = Math.min(1, this.polBossIn + dt / 0.8);
     if (frac < this.polBossF - 1e-4) { this.polChip = 0.5; this.polBossHit = 0.1; this.polJolt = Math.min(0.35, this.polJolt + (this.polBossF - frac) * 8); }   // a hit: hold the trail, flash, jolt by the chunk lost

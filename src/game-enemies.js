@@ -669,7 +669,7 @@ Object.assign(GameScene.prototype, {
   },
   xbTouch(p, e) {                                                       // onTouchEnemy: what touching each of them costs you
     const now = this.time.now, b = e.body;
-    if (e.kind === 'eggsac' || e.kind === 'eyenode' || now < (e.touchT || 0)) return;
+    if (e.def.part || now < (e.touchT || 0)) return;
     const roll = e.kind === 'grinder' && e.ai === 'roll', dive = e.kind === 'queen' && e.ai === 'dive';
     if (!this.hurtPlayer(roll ? TUNE.GRINDER.touch : dive ? TUNE.QUEEN.diveDmg : e.def.touch, b.center.x, { srcY: b.center.y })) return;
     e.touchT = now + 600;
