@@ -1125,6 +1125,24 @@ try {
       return [...fails, ...T.errs];
     });
   });
+  await check("a Welder's turret is gone a second after the last counted foe falls (#240)", async ctx => {
+    const page = await open(ctx, []);
+    await page.evaluate(src => { window.bareFloor = (0, eval)(src); }, `(${bareFloor})`);
+    return page.evaluate(() => {
+      const g = bareFloor(false), fails = [];
+      T.tp(4, 24);
+      const welder = g.spawnEnemy('welder', 30, 24), turret = g.spawnEnemy('turret', 33, 24);
+      Object.assign(turret, { summoned: true, owner: welder, aggro: true }); welder.turrets.push(turret);   // as updateWelder builds one
+      T.run(200);
+      g.damageEnemy(welder, 999, 0, -1, 'crush');
+      if (welder.alive) return ['fixture: the welder survived'];
+      if (g.enemiesLeft !== 0) return [`fixture: ${g.enemiesLeft} counted foe(s) left after the welder fell`];
+      if (!turret.alive) fails.push('fixture: the turret fell with the welder, not after the wave ended');
+      T.run(1000);
+      if (turret.alive) fails.push(`the turret was still up a second after the last counted foe fell (${Math.ceil(turret.hp)} HP)`);
+      return [...fails, ...T.errs];
+    });
+  });
   for (const pattern of ['skim', 'breach']) await check(`a campaign bot takes no hit from a Slag Wyrm that ${pattern === 'skim' ? 'skims along its floor' : 'breaches under it'} (#232)`, async ctx => {
     const page = await open(ctx, ['campaign-bot']);
     await page.evaluate(src => { window.bareFloor = (0, eval)(src); }, `(${bareFloor})`);

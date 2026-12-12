@@ -1759,8 +1759,8 @@ class GameScene extends Phaser.Scene {
     if (this.campaign && this.state === 'play') this.releaseCampaignSquad();
     BUS.emit('enemies', this.activeHostiles());
     if (this.enemiesLeft === 0) {
-      if (this.campaignRoute.length) BUS.emit('callout', 'AREA CLEAR');   // a valve crew: the route carries on
-      else if (!this.mode.waves || this.wave < this.mode.waves - 1) this.waveCleared(e.body.center.x, e.body.center.y);
+      if (this.campaignRoute.length) { this.popStrays(); BUS.emit('callout', 'AREA CLEAR'); }   // a valve crew: the route carries on
+      else if (!this.mode.waves || this.wave < this.mode.waves - 1) { this.popStrays(); this.waveCleared(e.body.center.x, e.body.center.y); }
       else if (D.winDelay) this.time.delayedCall(D.winDelay, () => this.win());
       else this.win();
     } else if (this.enemiesLeft === 1 && !D.skipOneLeft) BUS.emit('callout', 'ONE LEFT');
@@ -2151,6 +2151,13 @@ class GameScene extends Phaser.Scene {
     e.arcT = 0.08; const a = rand(0, Math.PI * 2);
     this.pylonZaps.push({ x0: b.center.x, y0: b.center.y, x1: b.center.x + Math.cos(a) * T.arcR, y1: b.center.y + Math.sin(a) * T.arcR, t: now });
     if (this.state === 'play' && Math.hypot(pb.center.x - b.center.x, pb.center.y - b.center.y) < T.arcR + 4 && now > e.arcHitT) { e.arcHitT = now + 400; this.hurtPlayer(T.arcDmg, b.center.x, { srcY: b.center.y, knock: false }); }
+  }
+  // The last counted foe is down, so whatever was built or called up goes with it a moment later. A Welder's turrets
+  // outlive it, and one left standing shot on into a cleared room and was still there when an act's lift left (#240).
+  // The stagger is fixed: no seeded draw. The Smelter's own summons go in its death sequence.
+  popStrays() {
+    let n = 0;
+    for (const o of this.enemies.getChildren()) if (o.alive && o.summoned && !o.under) this.time.delayedCall(200 + 120 * n++, () => { if (o.alive && this.state === 'play') this.damageEnemy(o, 999, 0, -1, 'crush'); });
   }
   labKill() {
     this.stats.kills++; this.enemiesLeft--;
