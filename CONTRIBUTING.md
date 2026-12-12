@@ -186,7 +186,10 @@ A full boss sets `boss: true` and a mini-boss `miniBoss: true`. Every shared rul
 Overclocker, healed by a Welder, Mender or Banner, or yanked by the hook or the tractor. Each takes 60 at most from a
 press and a short net hold. A boss is never tethered by a Linker; a mini-boss is, unless it passes through walls. A
 boss with `title: [name, subtitle]` gets the title card, the boss bar and the camera on its warp-in, with
-`barNotches` for its phase marks. Its own hooks are `bossArmour` and `bossContact`: they run before every other
+`barNotches` for its phase marks. A mini-boss sets `intro: { minibar, call, shake }` for its small bar and callout.
+`warpIn` reads both from the record and has no branch per kind (#220). A piece of a boss that is a foe of its own
+(a body segment, a summoned node) sets `part: true`, plus `segment` or `ballProof` if those rules should pass it; the
+comment above `ENEMY` says what each does. Its own hooks are `bossArmour` and `bossContact`: they run before every other
 kind's, and `bossContact` replaces all contact rules. Then add it to `RUSH` and `RUSH_SUBS` for BOSS RUSH and
 `OT_BOSSES` for OVERTIME's sixth wave, and give it phase checks in the mob sweep in `dev/playtest/lab-sweep.js`.
 `SWARM_SKIP` and `NO_ELITE` build themselves from the flags.

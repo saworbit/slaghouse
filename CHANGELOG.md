@@ -182,6 +182,13 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Changed
 
+- The older bosses' warp-in intros and the boss-part checks are on the `ENEMY` records (#220). The Smelter, THE
+  FOREMAN, the Juggernaut, the Slag Wyrm and the Gunship each carry an `intro`, and `warpIn` reads it through one
+  `bossIntro`, which the expansion bosses' `title` uses too, so it has no branch per kind. Their phase marks are
+  `barNotches` on the records, and the HUD's own table is gone. Wyrm segments, egg sacs and shield nodes are marked
+  `part`, with `segment` and `ballProof` for the rules that named them, and a segment's armour and the Wyrm's touch
+  are its `bossArmour` and `bossContact`. No shared rule names `wyrmseg`, `eyenode` or `eggsac` now. Nothing plays
+  differently: the pinned campaigns and a 40-seed Brutal sweep replay line for line.
 - `GameScene` is split across five parts of `src/` (#166). The class stays in `game.js` with its setup, update loop,
   damage, run flow and shared AI, and four new parts add plain methods to it with `Object.assign(GameScene.prototype,
   { ... })`: `game-weapons.js`, `game-enemies.js` (every method an `ENEMY` record names, and the humanoid `think`
