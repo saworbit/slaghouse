@@ -8,6 +8,8 @@
 //     and two that lose you split up: one checks where you went, the other watches the spot;
 //   - an enforcer beside a drum that's alight runs clear of the blast and lives, two enforcers that could both
 //     fire take turns, and a squad picks spots nearer you when you're hurt and none beside a drum;
+//   - a grunt charging you hops a burning patch in its way, a rocketeer holds its shot while a squadmate stands
+//     on top of you, then takes it, and an enforcer you duck away from puts a burst into where you were;
 //   - barks show over their heads.
 // It returns { fails, notes }: fails names each behaviour that didn't happen, notes says how each one went.
 window.AT = (() => {
@@ -195,11 +197,69 @@ window.AT = (() => {
     notes.push(`enforcer's spot ${Math.round(d1)} px off with you well, ${Math.round(d2)} px hurt`);
   };
 
+  AT.fireHop = (fails, notes) => {                                       // a burning patch on the floor between you and a grunt
+    const g = fresh(), hop = TUNE.AI.fireHop, floor = 25 * 16;
+    stand(g, 54, 24);
+    const P = { x: 64 * 16, y: floor, w: 30, t: 99, tick: 0.2, fire: true }; g.puddles.push(P);
+    const e = g.spawnEnemy('grunt', 72, 24); T.run(50); e.aggro = true; e.aggroT = 99;
+    let over = false, air = false, burnt = false;
+    TUNE.AI.fireHop = [1, 1, 1];                                          // every one jumps, so the check doesn't turn on a roll
+    try {
+      for (let i = 0; i < 300 && e.x > P.x - 40; i++) {
+        e.aggroT = 99; T.run(17);
+        if (Math.abs(e.body.center.x - P.x) < P.w / 2) { over = true; air = air || e.body.bottom < floor - 6; }
+        burnt = burnt || e.burnT > 0;
+      }
+    } finally { TUNE.AI.fireHop = hop; g.puddles.length = 0; }
+    if (!over) fails.push(`test setup: the grunt never crossed the burning patch (it ended at x ${Math.round(e.x)})`);
+    else if (!air) fails.push('a grunt ran through a burning patch it could have jumped');
+    if (burnt) fails.push('the grunt caught fire crossing the patch');
+    notes.push(`grunt ${air ? 'hopped' : 'ran through'} the burning patch${burnt ? ' and caught fire' : ''}`);
+  };
+
+  AT.clearOut = (fails, notes) => {                                      // a rocketeer with a clear shot at you, a stunned grunt at your side
+    const g = fresh(), seen = barks(g);
+    stand(g, 60, 24);
+    const m = g.spawnEnemy('grunt', 61, 24), e = g.spawnEnemy('rocketeer', 68, 24); T.run(50); alert(g, e);
+    let first = 0, held = 0;
+    const t0 = g.time.now;
+    for (let i = 0; i < 300 && !first; i++) {
+      m.stunT = 9; m.body.setVelocity(0, 0); e.repickT = 9; e.suppCd = 1e12; e.dodgeCd = 9; if (e.ai === 'engage' && e.fireCd > 0.3) e.fireCd = 0;
+      g.player.body.setVelocity(0, 0); T.run(17);
+      held = Math.max(held, e.heldN || 0);
+      if (e.ai === 'aim') first = g.time.now - t0;
+    }
+    if (!held) fails.push(`a rocketeer lined up at once with a squadmate ${Math.round(Math.abs(m.x - g.player.x))} px from you`);
+    else if (!seen.includes('CLEAR OUT!')) fails.push('a rocketeer holding its shot never called it');
+    if (!first) fails.push(`the rocketeer never took the shot in 5 s (its state ${e.ai}, held ${held})`);
+    notes.push(`rocketeer held ${held} times, lined up after ${first} ms`);
+  };
+
+  AT.pin = (fails, notes) => {                                           // an enforcer watching you; you vanish
+    const g = fresh(), seen = barks(g);
+    g.kegT = 1e12;
+    stand(g, 60, 24);
+    const e = g.spawnEnemy('enforcer', 68, 24); T.run(50); alert(g, e);
+    for (let i = 0; i < 90 && !(e.ai === 'engage' && e.sees && e.body.blocked.down && !e.navAir); i++) { e.fireCd = 9; e.repickT = 9; T.run(17); }
+    const wx = g.player.body.center.x, wy = g.player.body.center.y;
+    T.tp(87, 12); g.pinT = 0;                                             // gone: out of its sight
+    let pinned = false, off = 0;
+    for (let i = 0; i < 100 && !pinned; i++) {
+      e.repickT = 9; e.suppCd = 1e12; e.dodgeCd = 9; if (e.ai === 'engage') e.fireCd = 0;
+      g.player.body.setVelocity(0, 0); T.run(17);
+      if (e.pin && e.ai === 'aim') { pinned = true; off = Math.abs(Math.atan2(Math.sin(e.aimA - Math.atan2(wy - (e.y - 2), wx - e.x)), Math.cos(e.aimA - Math.atan2(wy - (e.y - 2), wx - e.x)))); }
+    }
+    if (!pinned) fails.push(`an enforcer you ducked away from never fired on the spot (its state ${e.ai}, sees ${e.sees})`);
+    else if (off > 0.15) fails.push(`the enforcer's burst is ${off.toFixed(2)} rad off where it last saw you`);
+    else if (!seen.includes('PIN HIM!')) fails.push('an enforcer firing on your corner never called it');
+    notes.push(`enforcer ${pinned ? 'fired on the spot you left, ' + off.toFixed(2) + ' rad off' : 'held its fire'}`);
+  };
+
   AT.check = () => {
     const fails = [], notes = [];
     T.seed(7);                                                             // the same fights every run, sound muted
     RUNMODE = 'overtime'; T.boot(); T.run(300);
-    for (const name of ['prediction', 'climb', 'climbers', 'standoff', 'drones', 'drum', 'squad', 'drumSense', 'volley', 'spots']) {
+    for (const name of ['prediction', 'climb', 'climbers', 'standoff', 'drones', 'drum', 'squad', 'drumSense', 'volley', 'spots', 'fireHop', 'clearOut', 'pin']) {
       try { AT[name](fails, notes); } catch (err) { fails.push(`${name} threw: ${String(err && err.stack || err).split('\n').slice(0, 2).join(' | ')}`); }
     }
     if (!shown) fails.push('no bark was ever shown');

@@ -115,7 +115,7 @@ class GameScene extends Phaser.Scene {
     // mutator round: tripwires, ally drones, hard-light walls
     this.trips = []; this.allies = []; this.bwalls = [];
     // debrief round: bubbles, holy orbs, souls, mines, and who killed you
-    this.shieldUntil = 0; this.shieldBlockT = 0; this.shieldHeld = false; this.hustleT = 0; this.barkPool = []; this.barkAt = 0; this.kegT = 0; this.volleyBy = null; this.volleyT = 0; this.tacT = 0; this.pvx = 0; this.threat = 'mid'; this.lastMod = null; this.globs = []; this.gluePuds = []; this.leapMarks = [];
+    this.shieldUntil = 0; this.shieldBlockT = 0; this.shieldHeld = false; this.hustleT = 0; this.barkPool = []; this.barkAt = 0; this.kegT = 0; this.volleyBy = null; this.volleyT = 0; this.pinT = 0; this.tacT = 0; this.pvx = 0; this.threat = 'mid'; this.lastMod = null; this.globs = []; this.gluePuds = []; this.leapMarks = [];
     this.nukes = [];                                                     // powerhouse round: mini-nuke shells
     this.initExpansionWeapons();                                          // expansion: weapons (cannonballs, quakes, tornadoes, caltrops...)
     this.seeds = []; this.shrooms = []; this.pspores = []; this.tethered = []; this.sharing = false; this.linkCalled = false;   // gold round
@@ -1260,6 +1260,7 @@ class GameScene extends Phaser.Scene {
     if (dp < 220) BUS.emit('flash', 0.28 * s * (1 - dp / 220));
     if (dp < 150) this.zoomPunch = Math.max(this.zoomPunch, 0.04 * s);
     if (dp < 260 && s > 0.5) this.warpPulse(0.07 * Math.min(1.5, s) * (1 - dp / 260));   // shockwave warp (post FX)
+    this.polBoom(x, y, s, style);                                       // expansion: polish (cosmetic only)
     Sfx.explosion(clamp((1 - dp / 600) * Math.min(1, s + 0.2), 0.3, 1));
   }
 
@@ -1402,8 +1403,11 @@ class GameScene extends Phaser.Scene {
   // Cosmetic juice over the fight: a white pop and an impact star on every hit, a shock ring and hot flecks on every
   // kill, smoke curling off a hot barrel, dust kicked along the floor by a hard landing, sparks off a wall slide,
   // streaks behind a dash and glints on medkits. The foes give some off too (polFoes): a glint as one winds up, an
-  // afterimage behind a lunge, a ring of dust under a big one landing and a streak off a bullet that just misses
-  // you. None of it changes play. It draws only from fxRandom; its particles
+  // afterimage behind a lunge, a ring of dust under a big one landing, a streak off a bullet that just misses you,
+  // and one that's badly hurt shows it (sparks and smoke off a machine, blood off meat, embers off slag). A blast
+  // throws grit that bounces, a second ring, embers and dust along the floor under it (polBoom). Fires shed embers,
+  // every fifth kill of a chain rings round you, a fast fall draws wind lines, a jump in the air leaves a ring and
+  // a fresh gun glints. None of it changes play. It draws only from fxRandom; its particles
   // have their own pool (this.cfx), since a seeded this.fx.emit stops drawing when that pool runs dry; it never moves
   // the camera, which the play-test bot's idle aim reads the pointer through; and it only reads the scene. So the
   // seeded campaigns play out the same with or without it.
@@ -1416,7 +1420,7 @@ class GameScene extends Phaser.Scene {
     this.polShotT = this.lastShotT; this.polHeat = 0; this.polSmokeT = 0; this.polGround = true; this.polVy = 0; this.polDash = false; this.polSlideT = 0; this.polGlintT = 0;
     this.polCol = { star: [0xffb878, 0xfff090, 0xff9a40], ring: [0xff6a4a, 0xffd860, 0xff8a28],   // by material: meat, metal, slag
       fleck: [[0xffffff, 0xffd0b0, 0xff7050], [0xffffff, 0xffe46a, 0xffa030], [0xffffff, 0xffe080, 0xff8a20, 0xa02008]] };
-    this.polTell = new Set(['windup', 'wind', 'tell']); this.polRush = new Set(['lunge', 'leap', 'dash', 'bash', 'dive']); this.polTrail = 0;   // AI states that are a wind-up, and ones that are the strike
+    this.polTell = new Set(['windup', 'wind', 'tell']); this.polRush = new Set(['lunge', 'leap', 'dash', 'bash', 'dive']); this.polTrail = 0; this.polCombo = 0; this.polWpn = -1; this.polFallT = 0;   // AI states that are a wind-up, and ones that are the strike
     this.polCool = new Set(['arc', 'cryo', 'acid', 'microwave', 'siphon', 'tractor', 'ripper', 'prism', 'sonic', 'whip', 'katana', 'gauntlet', 'shield', 'vacuum', 'hammer',
       'bubble', 'glue', 'stasis', 'decoy', 'tripwire', 'shrink', 'coil', 'limpet', 'glaive', 'orbital', 'dronepod', 'flail', 'net', 'seed', 'shock', 'heatray', 'hydro', 'caltrop']);   // beams, blades and throwers: no barrel to smoke
   }
@@ -1454,6 +1458,21 @@ class GameScene extends Phaser.Scene {
     if (k > 0.3) this.polMark(3, x, y, 0, 0x7c828c, 10 + 14 * k, 0.2 + 0.1 * k);
     this.squash(1.14 + 0.26 * k, 0.86 - 0.22 * k);
   }
+  polBoom(x, y, s, style) {                                              // boomFx: grit that bounces, a second ring, embers, and dust along the floor under it
+    if (!this.cfx || !this.cameras.main.worldView.contains(x, y)) return;
+    const sm = Math.max(0.6, Math.min(1.6, s)), col = style === 'void' ? 0xb060ff : style === 'arc' ? 0x6ad0ff : 0xffa040;
+    this.polMark(1, x, y, 0, 0xffffff, 30 * sm, 0.2);
+    this.polMark(1, x, y, 0, col, 48 * sm, 0.38, 0.07);
+    this.cfx.emit(x, y, { n: Math.round(8 * sm), speed: [140, 300 * sm], life: [0.5, 1.1], size: [2, 1], cols: [0x5a544e, 0x3a3632, 0x2a2826], g: 620, drag: 0.4, mode: 1, cosmetic: true });
+    this.cfx.emit(x, y, { n: Math.round(6 * sm), angle: -Math.PI / 2, spread: 2.6, speed: [8, 46], life: [0.9, 1.8], size: [1, 1], cols: style === 'void' ? [0xe0b0ff, 0x8040e0] : style === 'arc' ? [0xc8f0ff, 0x4ab8ff] : [0xffe080, 0xff8a20, 0xa02008], add: true, g: -18, drag: 1.4, jitter: 10 * sm, cosmetic: true });
+    for (let d = 4; d <= 28; d += 8) {
+      if (!this.standAt(x, y + d)) continue;
+      const fy = Math.floor((y + d) / TS) * TS;
+      this.polMark(3, x, fy, 0, 0x8a8f98, 36 * sm, 0.34, 0.03);
+      for (let side = -1; side <= 1; side += 2) this.cfx.emit(x + side * 6, fy - 1, { n: Math.round(4 * sm), angle: side > 0 ? -0.12 : Math.PI + 0.12, spread: 0.3, speed: [60, 190 * sm], life: [0.3, 0.6], size: [3, 1], cols: [0x8a8f98, 0x5e626a], alpha: [0.6, 0], g: -12, drag: 4, cosmetic: true });
+      break;
+    }
+  }
   // What the foes give off. It reads their state and writes only pol* fields of its own; the afterimages borrow the
   // scene's lights, which spawnLight hands out without drawing a random number.
   polFoes(dt, now) {
@@ -1482,6 +1501,15 @@ class GameScene extends Phaser.Scene {
         }
         e.polAirT = ground ? 0 : (e.polAirT || 0) + dt; e.polVy = b.velocity.y;
       }
+      if (seen && D.hp >= 40 && !D.tiny && e.hp < D.hp * 0.35 && (e.polHurtT = (e.polHurtT || 0) - dt) <= 0) {   // badly hurt: it shows
+        e.polHurtT = crand(0.12, 0.32);
+        const m = this.polMat(D), x = b.center.x + crand(-0.7, 0.7) * b.halfWidth, y = b.center.y + crand(-0.9, 0.3) * b.halfHeight;
+        if (m === 1) {
+          this.cfx.emit(x, y, { n: 2, angle: -Math.PI / 2, spread: 2.2, speed: [40, 140], life: [0.12, 0.3], size: [2, 1], cols: [0xffffff, 0xffe46a, 0xff9a30], add: true, g: 480, mode: 1, cosmetic: true });
+          this.cfx.emit(x, y, { n: 1, angle: -Math.PI / 2, spread: 0.6, speed: [10, 26], life: [0.5, 0.9], size: [2, 5], cols: [0x6a6560, 0x4a4642, 0x2c2a28], alpha: [0.45, 0], g: -30, drag: 1.2, cosmetic: true });
+        } else if (m === 0) this.cfx.emit(x, y, { n: 1, angle: Math.PI / 2, spread: 0.5, speed: [10, 40], life: [0.3, 0.6], size: [2, 1], cols: [0xc01818, 0x8a1010, 0x5a0808], g: 520, mode: 1, cosmetic: true });
+        else this.cfx.emit(x, y, { n: 1, angle: -Math.PI / 2, spread: 1, speed: [20, 60], life: [0.3, 0.6], size: [2, 1], cols: [0xffe080, 0xff8a20, 0xa02008], add: true, g: -30, cosmetic: true });
+      }
     }
     if (this.state === 'dead') return;
     const pb = this.player.body, px = pb.center.x, py = pb.center.y;
@@ -1508,7 +1536,7 @@ class GameScene extends Phaser.Scene {
       p.setScale(p.s0 + (p.s1 - p.s0) * (1 - (1 - k) * (1 - k))).setAlpha(k > 0.7 ? (1 - k) / 0.3 : 1);
     }
     if (this.state !== 'dead') {
-      const p = this.player, b = p.body, ground = b.blocked.down || b.touching.down;
+      const p = this.player, b = p.body, ground = b.blocked.down || b.touching.down, wasGround = this.polGround, vy0 = this.polVy;
       if (ground && !this.polGround && this.polVy > 160) this.polLand(p.x, b.bottom, this.polVy);
       this.polGround = ground; this.polVy = b.velocity.y;
       if (this.sliding && b.velocity.y > 30 && (this.polSlideT -= dt) <= 0) {   // a wall slide grinds sparks off the boots
@@ -1521,6 +1549,22 @@ class GameScene extends Phaser.Scene {
         for (let i = -1; i <= 1; i++) this.polMark(2, p.x - ca * 4 - sa * i * 6, p.y - 2 - sa * 4 + ca * i * 6, a + Math.PI, 0x9af0ff, 24 - Math.abs(i) * 9, 0.2);
       }
       this.polDash = dashing;
+      if (!ground && !wasGround && b.velocity.y < -220 && vy0 > -120) this.polMark(3, p.x, b.bottom, 0, 0x9af0ff, 11, 0.22);   // kicked upward in mid air (a double jump, a blast): a ring where the feet were
+      if (!ground && b.velocity.y > 400 && (this.polFallT -= dt) <= 0) {   // a long drop: wind lines
+        this.polFallT = 0.05;
+        this.polMark(2, p.x + crand(-7, 7), p.y - 6, -Math.PI / 2, 0xc8d8e8, crand(10, 18), 0.16);
+      }
+      if (this.weapon !== this.polWpn) {                                 // a fresh gun in hand: a glint off the muzzle
+        if (this.polWpn >= 0) { const G = GUNS[WEAPONS[this.weapon].gun], r = (G && G.muzzle || 12) - 1; this.polMark(4, this.shoulder.x + Math.cos(this.aim) * r, this.shoulder.y + Math.sin(this.aim) * r, 0, 0xffffff, 4, 0.24); }
+        this.polWpn = this.weapon;
+      }
+      if (this.combo !== this.polCombo) {                                // every fifth kill of a chain: rings round you
+        if (this.combo > this.polCombo && this.combo >= 5 && this.combo % 5 === 0) {
+          this.polMark(1, p.x, p.y, 0, 0xffe46a, 16, 0.3); this.polMark(1, p.x, p.y, 0, 0xffffff, 28, 0.42, 0.08);
+          for (let i = 0; i < 5; i++) { const a = crand(0, Math.PI * 2), r = crand(12, 26); this.polMark(4, p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 0, 0xffe46a, 3, 0.3, crand(0, 0.2)); }
+        }
+        this.polCombo = this.combo;
+      }
       if (this.lastShotT !== this.polShotT) {                            // a shot went off (fire() and the charge weapons stamp lastShotT): the barrel heats up
         this.polShotT = this.lastShotT;
         const W = WEAPONS[this.weapon]; if (!this.polCool.has(W.id)) this.polHeat = Math.min(1, this.polHeat + clamp((W.cooldown || 200) / 700, 0.1, 0.7));
@@ -1536,6 +1580,8 @@ class GameScene extends Phaser.Scene {
     }
     if ((this.polGlintT -= dt) <= 0) {                                   // medkits catch the light now and then
       this.polGlintT = 0.25;
+      const view = this.cameras.main.worldView;
+      for (const P of this.puddles) if (P.fire && view.contains(P.x, P.y)) this.cfx.emit(P.x + crand(-0.5, 0.5) * P.w, P.y - 4, { n: 1, angle: -Math.PI / 2, spread: 0.9, speed: [14, 40], life: [0.8, 1.6], size: [1, 1], cols: [0xffe080, 0xff8a20, 0xa02008], add: true, g: -22, drag: 0.8, cosmetic: true });   // burning ground sheds embers
       for (const k of this.pickups || []) if (!k.taken && fxRandom() < 0.5) this.polMark(4, k.x + (fxRandom() < 0.5 ? -1 : 1) * crand(5, 9), k.img.y + crand(-9, 1), 0, fxRandom() < 0.5 ? 0xffffff : 0x9affb0, 3, 0.4);   // round its edges, clear of the white case
     }
     this.polFoes(dt, now);
@@ -4046,7 +4092,9 @@ class GameScene extends Phaser.Scene {
   //  - squads cover each other, fan out to search, watch the corner you went round, shoot the drum by your feet, and
   //    call it all out. Barks are only shown: they draw no random numbers and change nothing in play;
   //  - they mind the scenery: a humanoid runs clear of a drum that's alight, none picks a spot beside a drum or on
-  //    burning ground, a squad's enforcers take turns to fire so the bursts roll, and they close in when you're hurt.
+  //    burning ground, a squad's enforcers take turns to fire so the bursts roll, and they close in when you're hurt;
+  //  - a grunt or heavy charging you hops a burning patch it can clear, a rocketeer holds its shot while a squadmate
+  //    is on top of you, and an enforcer puts a burst into the corner you've just ducked round.
   updateTactics(dt, now) {
     const pb = this.player.body;
     this.pvx = (this.pvx || 0) + (pb.velocity.x - (this.pvx || 0)) * Math.min(1, dt * 7);
@@ -4236,6 +4284,18 @@ class GameScene extends Phaser.Scene {
       told = told || o;
     }
     if (told) this.bark(told, 'MAN DOWN!');
+  }
+  fireAhead(x, y, dir, reach) {                                         // the burning patch on this floor whose near edge is within reach ahead
+    for (const P of this.puddles) {
+      if (!P.fire || Math.abs(P.y - y) > 8) continue;
+      const d = (P.x - dir * P.w / 2 - x) * dir;
+      if (d > -4 && d < reach) return P;
+    }
+    return null;
+  }
+  mateNear(e, x, y, r) {                                                // another foe (no gnats, no boss) within r of a point
+    for (const o of this.enemies.getChildren()) if (o !== e && o.alive && !o.under && !o.def.tiny && o !== this.boss && Math.hypot(o.body.center.x - x, o.body.center.y - y) < r) return o;
+    return null;
   }
   lookAround(e, dt, rate = 1) { e.lookT -= dt * rate; if (e.lookT <= 0) { e.dir *= -1; e.lookT = rand(1.4, 3.2); } }
   // Hurt humanoids detour to a nearby medkit, which also denies it to you.

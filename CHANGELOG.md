@@ -13,6 +13,17 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
   within 320 px start lining up at least 260 ms apart, so their bursts roll instead of landing as one. On Normal and
   Brutal, with you at 35 HP or less, gunmen pick spots at 72% of their usual range and call PUSH IN!
   `dev/playtest/tactics.js` checks all four.
+- **Foes use what they know.** On Normal and Brutal an enforcer that lost sight of you 0.3 to 1.4 s ago fires a burst
+  at where it last saw you and calls PIN HIM! (one in the squad every 5 s), so coming back round the same corner
+  costs you. A rocketeer holds its shot while another foe is within 35 px of you and calls CLEAR OUT!; after four
+  holds of 0.3 s it fires anyway. A grunt or heavy charging you jumps a burning patch it can clear instead of
+  running through it (40 / 80 / 100% of them on Easy / Normal / Brutal). `dev/playtest/tactics.js` checks all
+  three.
+- **Fights show more of what happens in them**, all of it cosmetic and outside the seeded random numbers. A foe
+  under 35% health shows it: machines spark and smoke, flesh bleeds, slag sheds embers. A blast throws grit that
+  bounces off the tiles, a second ring, drifting embers and a ring of dust along the floor under it. Burning ground
+  sheds embers. Every fifth kill of a chain rings round you, a long fall draws wind lines, being thrown upward in
+  mid air leaves a ring where your feet were, and a gun glints as you draw it.
 - **More to see in a fight**, all of it cosmetic. A foe glints as it starts a wind-up, a lunge, leap, dash or charge
   leaves afterimages, a big foe lands in a ring of dust, an enemy bullet that just misses you leaves a streak where
   it passed, and the lens bulges when you take a hit (with post FX on). None of it draws a seeded random number:
