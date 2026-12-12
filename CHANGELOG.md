@@ -17,6 +17,13 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
   leaves afterimages, a big foe lands in a ring of dust, an enemy bullet that just misses you leaves a streak where
   it passed, and the lens bulges when you take a hit (with post FX on). None of it draws a seeded random number:
   the eight Normal campaign seeds play out line for line as before with it in.
+- A play-test check for the campaign bot's harmless-rail-shot rule: with a grunt behind a stack of loose crates ten
+  deep, the bot must mark its spot blind, leave it within 6 s and then hurt the grunt. It fails with the rule's
+  condition put back to `!target` (#218).
+- `run.mjs --only=<text>` runs only the checks whose names contain the text, with `|` between alternatives, so one
+  check can be worked on without waiting for the rest: `node dev/playtest/run.mjs --quick --only='#189'` runs the four
+  route checks in a few seconds. It works with `--quick`, `--campaign`, `--lab` and `--lab-sweep`, and a filter that
+  matches no check exits with status 2 (#219).
 - A static check that every AAC clip in `sfx_bank_aac.js` and `music_bank_aac.js` carries the MP4 edit list that skips
   AAC's encoder priming, so a one-shot starts on time where Ogg Opus won't decode. It also checks that the priming
   (1024 samples, 21 ms) is shorter than each looping track's 100 ms pad, so a decoder that ignored the edit list still
@@ -474,6 +481,15 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Fixed
 
+- The campaign bot burns less and reads the Slag Wyrm. It kept stepping out of a puddle and following its route
+  straight back in, a fire tick each lap: it now stops at the edge of burning ground. A falling slag drop's landing
+  spot counts as burning, and while a Slag Rain shower falls it prefers spots under a ceiling, a deck or a grating
+  (#215). The Wyrm's eruption column, or the whole floor it skims, is a hazard from the start of its tell; the bot hops
+  a skim and waits for a buried Wyrm on a deck too short to skim (#216). It no longer forgets its foe, its stall clock,
+  blind spots and passed-over medkits each time a broken tile rebuilds the nav graph, which had kept the
+  harmless-rail-shot rule from ever firing on a crate stack (#218). And the walk to a route station now counts for
+  little, so it can't park beside a lift with crates in the way. A 40-seed Brutal sweep (seeds 1 to 40) wins 40, up
+  from 38: seeds 32 and 35 now clear, and every CI pin on both difficulties still wins.
 - The campaign bot no longer chases a medkit it can't reach for the rest of a run. A medkit it gets no closer to for
   5 s is passed over for 30 s. On Brutal seed 28 a jump to a medkit in the Melt Floor's top left kept failing, so the
   bot stayed there through all of Blackout with its foes out of sight; it now clears Blackout in under a minute. A new

@@ -88,7 +88,8 @@ node dev/playtest/run.mjs
 ```
 
 Add `--quick` to skip the full campaigns while keeping the scripted checks, or use `--lab` to run just the Lab
-checks. To run the eight-seed Brutal campaign check, use the following command.
+checks. Add `--only=<text>` to run only the checks whose names contain the text, for example
+`--quick --only='#189'`. To run the eight-seed Brutal campaign check, use the following command.
 
 ```bash
 node dev/playtest/run.mjs --campaign --brutal --seeds=91,137,7,11,21,4,6,14 --min-wins=7

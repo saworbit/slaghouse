@@ -17,12 +17,14 @@
 //   - every enemy bullet's fields reset by spawnEBullet (#203), and every OVERTIME boss in ARENAS 06-10 (#179)
 //   - full VB.campaign(1500) runs (vibe.js), which must win with every wave enemy killed and no survivors; each line
 //     counts the bot's blind spots and passed-over medkits (#201)
+//   - the campaign bot against a crate stack its rail can't clear: it marks the spot blind and moves (#218)
 // Any page error or console error fails the run too. Exits 1 and names each failure.
 //   npm ci --prefix dev/playtest        (once: installs playwright-core, no browser download)
 //   node dev/playtest/run.mjs           (all checks, then eight Normal campaigns; seven must win)
 //   node dev/playtest/run.mjs --quick   (skip the campaign run)
 //   node dev/playtest/run.mjs --campaign --brutal --seeds=91,404
 //   node dev/playtest/run.mjs --campaign --brutal --seeds=91,137,7,11,21,4,6,14 --min-wins=7   (CI's Brutal job)
+//   node dev/playtest/run.mjs --quick --only='#189|keys follow'   (only the checks whose names contain either text)
 //   node dev/playtest/run.mjs --help    (every option; an unknown option or a bad --seeds exits with status 2)
 // It uses the installed Google Chrome (Playwright's 'chrome' channel). Set PLAYTEST_CHROME to a browser's path to
 // use another. It needs network access once: it fetches Phaser from jsDelivr (with retries), checks it against the
@@ -46,12 +48,16 @@ const USAGE = `Usage: node dev/playtest/run.mjs [options]
                      (an error in the page or the harness still fails the run)
   --lab              Lab sweeps, menu controls, presets, snapshots, reset and save isolation
   --lab-sweep        weapon, enemy and hazard sweeps only
+  --only=<text>      of the checks the other options select, run only those whose names contain the text (case
+                     is ignored); separate alternatives with |, as in --only='#189|keys follow'. A check that
+                     another one needs still runs. Every campaign that runs must win unless the filter keeps all
+                     the seeds. A filter that matches no check exits with status 2
   --help             print this and exit`;
 const usageError = (msg, usage = false) => { console.error(`run.mjs: ${msg}` + (usage ? `\n\n${USAGE}` : '')); process.exit(2); };
 const args = process.argv.slice(2);
 if (args.includes('--help') || args.includes('-h')) { console.log(USAGE); process.exit(0); }
 for (const arg of args) {
-  if (!['--quick', '--lab', '--lab-sweep', '--campaign', '--brutal'].includes(arg) && !arg.startsWith('--seeds=') && !arg.startsWith('--min-wins=')) usageError(`unknown option ${arg}`, true);
+  if (!['--quick', '--lab', '--lab-sweep', '--campaign', '--brutal'].includes(arg) && !arg.startsWith('--seeds=') && !arg.startsWith('--min-wins=') && !arg.startsWith('--only=')) usageError(`unknown option ${arg}`, true);
 }
 const quick = args.includes('--quick');
 const labOnly = args.includes('--lab');
@@ -69,6 +75,12 @@ const minWins = minWinsArg ? Number(minWinsArg.slice('--min-wins='.length)) : se
 if (minWinsArg && (!/^[0-9]+$/.test(minWinsArg.slice('--min-wins='.length)) || minWins < 1 || minWins > campaignSeeds.length)) {
   usageError(`--min-wins expects a whole number from 1 to the number of seeds (${campaignSeeds.length}), got ${minWinsArg}`);
 }
+// --only (#219): plain text, not a pattern, so '#189' or '(not JSON)' needs no escaping
+const onlyArg = args.findLast(arg => arg.startsWith('--only='));
+const only = onlyArg ? onlyArg.slice('--only='.length).split('|').map(text => text.trim().toLowerCase()).filter(Boolean) : null;
+if (only && !only.length) usageError(`--only expects text from a check's name, got ${onlyArg}`);
+const wanted = name => !only || only.some(text => name.toLowerCase().includes(text));
+let ran = 0, skipped = 0;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.css': 'text/css' };
 
 const origin = 'http://slaghouse.test';
@@ -148,7 +160,11 @@ async function open(ctx, files, query = '') {
   for (const f of ['harness', ...files]) await page.evaluate(src => { (0, eval)(src); }, scripts[f]);
   return page;
 }
-async function check(name, fn, tolerate = false) {
+// Every check passes through here, so this is where --only filters. `needed` runs a check the filter left out
+// because a later one that it kept uses what this one saves.
+async function check(name, fn, tolerate = false, needed = false) {
+  if (!wanted(name) && !needed) { skipped++; return; }
+  ran++;
   const ctx = await browser.newContext();
   ctx.setDefaultTimeout(8000);
   await ctx.route(origin + '/**', serveRepo);
@@ -986,6 +1002,40 @@ try {
       return [...fails, ...T.errs];
     });
   });
+  await check('a campaign bot whose rail shots only break crates leaves the spot, then hurts the foe (#218)', async ctx => {
+    const page = await open(ctx, ['campaign-bot']);
+    return page.evaluate(() => {
+      T.seed(91);
+      RUNMODE = 'campaign'; T.boot(); T.run(300);
+      const g = T.g(), fails = [];
+      g.time.removeAllEvents(); g.wave = 1; g.enemiesLeft = 1;
+      for (const k of g.pickups) k.taken = true;
+      // A grunt in the one-tile gap between the centre block and a stack of loose crates ten deep and four high. The rail
+      // punches through three tiles a shot, so every line to the grunt starts out as cover the rail can't clear.
+      for (let ty = 21; ty <= 24; ty++) for (let tx = 58; tx <= 67; tx++) g.grid[ty][tx] = 'x';
+      g.breakDirty = true; g.rebuildNav();
+      const rail = weaponSlot('rail');
+      if (!g.weaponSlots.includes(rail)) g.weaponSlots.push(rail);
+      g.locked.delete(rail);
+      const foe = g.spawnEnemy('grunt', 57, 24), hp0 = foe.hp;
+      g.standStill = () => {}; foe.def = Object.assign(Object.create(foe.def), { update: 'standStill' });   // it neither moves nor shoots
+      T.run(1200); T.tp(68, 24); T.run(100);
+      if (!foe.alive || g.los(g.player.x, g.player.y - 2, foe.body.center.x, foe.body.center.y)) fails.push('fixture: the grunt is not behind the stack');
+      const drive = campaignBot(), secs = i => (i * 17 / 1000).toFixed(1);
+      let c, marked = null, left = null, hurt = null;
+      for (let i = 0; i < 1200 && hurt === null; i++) {
+        c = drive(g); T.run(17);
+        if (!marked && c.blindSpots) marked = { x: g.player.x, y: g.player.y, at: secs(i) };
+        if (marked && left === null && Math.hypot(g.player.x - marked.x, g.player.y - marked.y) > 40) left = secs(i);
+        if (foe.hp < hp0 || !foe.alive) hurt = secs(i);
+        if (hurt !== null && left === null) fails.push(`the bot hurt the grunt at ${hurt} s by firing into the stack from one spot, with ${c.blindSpots} blind spots marked`);
+      }
+      if (!marked) fails.push(`the bot never marked its spot blind while its rail shots only broke crates (at ${c.x},${c.y}, ${g.weaponSlots.includes(rail) ? 'rail' : 'no rail'})`);
+      else if (left === null || left > 6) fails.push(`the bot marked its spot blind at ${marked.at} s and ${left === null ? 'never left it' : `left it at ${left} s`}, want within 6 s`);
+      if (hurt === null) fails.push(`the grunt took no damage in 20 s (bot at ${c.x},${c.y}, ${c.blindSpots} blind spots)`);
+      return [...fails, ...T.errs];
+    });
+  });
   await check('ammo crate cook-offs and scenery blasts leave accuracy alone', async ctx => {
     const page = await open(ctx, ['props']);
     return page.evaluate(() => PR.accuracy());
@@ -1055,6 +1105,8 @@ try {
     if (asked.length !== 2) fails.push(`the confirmed ?act=4 asked ${asked.length - 1} time(s), want once`);
     return fails;
   });
+  const legacyName = 'legacy campaign checkpoint keeps its equipped weapon', damagedName = what => `damaged campaign save (${what}) falls back to New Campaign`;
+  const usesSave = [legacyName, ...['weapon out of range', 'arena with no act', 'unknown perk'].map(damagedName)].some(wanted);
   await check('campaign checkpoint: save, reload, Continue, die, retry the act', async ctx => {
     let page = await open(ctx, ['checkpoint']);
     const s = await page.evaluate(() => CP.save());
@@ -1064,13 +1116,13 @@ try {
     const r = await page.evaluate(snap => CP.resume(snap), s.snap);
     if (r.fails.length) return r.fails;
     return (await page.evaluate(snap => CP.retry(snap), s.snap)).fails;
-  });
+  }, false, usesSave);
   const damaged = { 'not JSON': '{"checkpoint": {', 'no checkpoint fields': '{"checkpoint":{"arena":1,"wave":2},"cleared":false}' };
   if (saved) {
     const c = JSON.parse(saved);
     damaged['weapon out of range'] = JSON.stringify({ ...c, checkpoint: { ...c.checkpoint, weapon: 999 } });
     damaged['arena with no act'] = JSON.stringify({ ...c, checkpoint: { ...c.checkpoint, arena: 5 } });
-    await check('legacy campaign checkpoint keeps its equipped weapon', async ctx => {
+    await check(legacyName, async ctx => {
       let page = await open(ctx, []);
       await page.evaluate(payload => {
         const legacy = JSON.parse(payload);
@@ -1086,7 +1138,7 @@ try {
     damaged['unknown perk'] = JSON.stringify({ ...c, checkpoint: { ...c.checkpoint, perks: { ...c.checkpoint.perks, nope: true } } });
   }
   for (const [what, payload] of Object.entries(damaged)) {
-    await check(`damaged campaign save (${what}) falls back to New Campaign`, async ctx => {
+    await check(damagedName(what), async ctx => {
       let page = await open(ctx, []);
       await page.evaluate(([k, v]) => localStorage.setItem(k, v), ['slaghouse.campaign.v1', payload]);
       page = await open(ctx, ['checkpoint']);
@@ -1094,8 +1146,11 @@ try {
     });
   }
   }
+  // --min-wins counts over the whole set, so it only applies when --only keeps every seed; otherwise each must win
+  const campaignName = seed => `${brutal ? 'Brutal' : 'Normal'} campaign seed ${seed} clears all five acts`;
+  const tally = minWins !== null && campaignSeeds.every(seed => wanted(campaignName(seed)));
   if (campaignOnly || (!quick && !labOnly && !sweepOnly)) for (const seed of campaignSeeds) {
-    await check(`${brutal ? 'Brutal' : 'Normal'} campaign seed ${seed} clears all five acts`, async ctx => {
+    await check(campaignName(seed), async ctx => {
       const page = await open(ctx, ['campaign-bot', 'vibe']);
       const r = await page.evaluate(async ({ seed, brutal }) => {
         // Hold the simulation clock and game RNG steady across fresh browser profiles.
@@ -1118,9 +1173,9 @@ try {
       if (r.state !== 'won') fails.push('campaign: ' + JSON.stringify(r.campaign));
       fails.push(...r.errs.map(e => 'harness error: ' + e));
       return fails;
-    }, minWins !== null);
+    }, tally);
   }
-  if (minWins !== null && (campaignOnly || (!quick && !labOnly && !sweepOnly))) {
+  if (tally && (campaignOnly || (!quick && !labOnly && !sweepOnly))) {
     const kind = brutal ? 'Brutal' : 'Normal', failed = failures.filter(n => n.startsWith(`${kind} campaign seed `)).length;
     const won = campaignSeeds.length - lost.length - failed;
     report(`${won} of ${campaignSeeds.length} ${kind} campaigns won, ${minWins} needed`, won >= minWins ? [] : [`lost: ${lost.join('; ') || 'none'}`]);
@@ -1128,6 +1183,8 @@ try {
 } finally {
   await browser.close();
 }
+if (only && !ran) usageError(`--only=${only.join('|')} matches none of the ${skipped} checks this run selects`);
 console.log(`\nnote  Verified Phaser was served to ${served} page load(s).`);
+if (only) console.log(`note  --only ran ${ran} of ${ran + skipped} checks.`);
 if (failures.length) { console.log(`${failures.length} check(s) failed.`); process.exit(1); }
 console.log(`All play-test checks passed (${secs()}).`);
