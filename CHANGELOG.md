@@ -17,6 +17,12 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
   leaves afterimages, a big foe lands in a ring of dust, an enemy bullet that just misses you leaves a streak where
   it passed, and the lens bulges when you take a hit (with post FX on). None of it draws a seeded random number:
   the eight Normal campaign seeds play out line for line as before with it in.
+- `compare.mjs` now watches what each kind does, not only how it spawns, draws and dies (#217). A new `act` case
+  aggroes the kind 7 tiles from a still player on a cleared floor and runs the game for 4 seconds (8 for a boss or
+  mini-boss, from 13 tiles), listing every enemy bullet, bolt and projectile with its frame, texture, body size,
+  velocity and life, and each hit, blast and summon. Shrinking the Sniper's bullet from 4 px to 3 is reported as one
+  line on one kind. `fxRandom.seed(n)` restarts the cosmetic stream, and the dump seeds it per case, which stops the
+  pylon and the Conductor from differing between two loads of the same build. A full run takes about 50 seconds.
 - A play-test check for the campaign bot's harmless-rail-shot rule: with a grunt behind a stack of loose crates ten
   deep, the bot must mark its spot blind, leave it within 6 s and then hurt the grunt. It fails with the rule's
   condition put back to `!target` (#218).
@@ -199,6 +205,13 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Changed
 
+- The older bosses' warp-in intros and the boss-part checks are on the `ENEMY` records (#220). The Smelter, THE
+  FOREMAN, the Juggernaut, the Slag Wyrm and the Gunship each carry an `intro`, and `warpIn` reads it through one
+  `bossIntro`, which the expansion bosses' `title` uses too, so it has no branch per kind. Their phase marks are
+  `barNotches` on the records, and the HUD's own table is gone. Wyrm segments, egg sacs and shield nodes are marked
+  `part`, with `segment` and `ballProof` for the rules that named them, and a segment's armour and the Wyrm's touch
+  are its `bossArmour` and `bossContact`. No shared rule names `wyrmseg`, `eyenode` or `eggsac` now. Nothing plays
+  differently: the pinned campaigns and a 40-seed Brutal sweep replay line for line.
 - `GameScene` is split across five parts of `src/` (#166). The class stays in `game.js` with its setup, update loop,
   damage, run flow and shared AI, and four new parts add plain methods to it with `Object.assign(GameScene.prototype,
   { ... })`: `game-weapons.js`, `game-enemies.js` (every method an `ENEMY` record names, and the humanoid `think`

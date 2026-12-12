@@ -1267,11 +1267,6 @@ class GameScene extends Phaser.Scene {
   damageEnemy(e, dmg, dx, dy, src, hs) {
     if (!e.alive || e.under) return;                                     // a burrowed worm can't be touched
     const dmg0 = dmg;                                                    // the raw hit: what a tether passes on (the linked foe runs its own modifiers)
-    if (e.kind === 'wyrmseg') {                                          // wyrm body: its armour passes 60% on to the head
-      e.flashT = 0.08;
-      if (e.head && e.head.alive) this.damageEnemy(e.head, dmg * TUNE.WYRM.segTake, dx, dy, src, false);
-      return;
-    }
     if (e.def.bossArmour) { dmg = this[e.def.bossArmour](e, dmg, dx, dy, src); if (dmg <= 0) return; }   // an expansion boss's shield, plating or open core
     if (e.kind === 'orbiter' && (dx || dy) && !['burn', 'gas', 'rocket', 'crush'].includes(src)) {   // a plate between it and the shot eats it
       const ia = Math.atan2(-dy, -dx), np = e.plates.length;
@@ -1600,7 +1595,7 @@ class GameScene extends Phaser.Scene {
       return;
     }
     this.flushDmg(e, e.lastHs ? 'Y' : 'R');
-    if (!e.summoned && e.kind !== 'wyrmseg') this.multiKill(now0);
+    if (!e.summoned && !e.def.segment) this.multiKill(now0);
     if (isHumanoid(e) && !this.lab?.stationary) this.allyDown(e, now0);
     const grounded = b.blocked.down || b.touching.down, playerAir = !(this.player.body.blocked.down || this.player.body.touching.down);
     if (e.juggleUntil > now0 && !grounded) this.juggleKill(e);           // finished in the air after a quake threw it up
@@ -1721,7 +1716,7 @@ class GameScene extends Phaser.Scene {
   // Five bosses for BOSS RUSH, OVERTIME's boss slot and the Lab's Boss Chamber, never the campaign: THE CRUCIBLE,
   // THE GRINDER, THE HIVE QUEEN, THE OVERSEER and THE CONDUCTOR. Each breaks into phase two at 66% and phase three at
   // 33% (the boss bar's notches) with a stagger, a callout and flying debris, telegraphs every attack (an outline, a
-  // mark on the floor, a line to where it strikes), gets the letterbox intro from warpIn (xbIntro) and goes down in
+  // mark on the floor, a line to where it strikes), gets the letterbox intro from warpIn (bossIntro) and goes down in
   // rolling blasts that take whatever it summoned with it (xbDeath). Their floor hazards (slag waves and pools, ruts,
   // live floor, saw blades, ball lightning) live in this.xb, made by the first of them to spawn and run by updateXb;
   // each hazard keeps its boss and goes harmless when that boss falls.
@@ -1763,9 +1758,15 @@ class GameScene extends Phaser.Scene {
     o.body.reset(x, y); Object.assign(o, { summoned: true, aggro: true, aggroT: 99, owner });
     return o;
   }
-  xbIntro(e) {                                                          // warpIn: the title card and the camera held on it
-    this.boss = e; BUS.emit('boss', ...e.def.title); BUS.emit('flash', 0.35); this.shake(500, 0.012); Sfx.roar();
-    this.camFocus = { x: e.x, y: e.y - 20, until: this.time.now + 2400 };
+  // warpIn: a boss or mini-boss lands. Its record's intro says how (#220): card is [name, subtitle] for the title card
+  // and the boss bar, or minibar the small bar's name with call the callout and shake its strength; cam holds the
+  // camera that many px above it; big is the Smelter's long warp, which has shaken and held the camera already.
+  bossIntro(e, I) {
+    this.boss = e;
+    if (I.card) { BUS.emit('boss', ...I.card); BUS.emit('flash', 0.35); this.shake(500, 0.012); }
+    else { BUS.emit('minibar', I.minibar); BUS.emit('callout', I.call); this.shake(400, I.shake); }
+    if (!I.big) Sfx.roar();
+    if (I.cam) this.camFocus = { x: e.x, y: e.y - I.cam, until: this.time.now + 2400 };
   }
   xbBreak(e, now, call, gibs, col, meat) {                              // a phase break: it staggers, sheds parts and roars
     const b = e.body, cx = b.center.x, cy = b.center.y;
@@ -2733,7 +2734,12 @@ class GameScene extends Phaser.Scene {
     s.setVelocity(e.vx * 0.3 + rand(-60, 60), rand(-120, 20)); Object.assign(s, { px: e.hx, py: e.hy, rain: false }); s.glow.setVisible(true);
     Sfx.ignite();
   }
-  wyrmTouch(part) {
+  wyrmsegArmour(e, dmg, dx, dy, src) {                                  // bossArmour: a body segment's armour passes 60% on to the head
+    e.flashT = 0.08;
+    if (e.head && e.head.alive) this.damageEnemy(e.head, dmg * TUNE.WYRM.segTake, dx, dy, src, false);
+    return 0;
+  }
+  wyrmTouch(p, part) {                                                  // bossContact, for the head and every segment
     const h = part.kind === 'wyrm' ? part : part.head;
     if (!h || !h.alive || part.under || (h.ai !== 'leap' && h.ai !== 'sink')) return;
     const now = this.time.now; if (now < (h.touchCd || 0)) return;
@@ -3678,7 +3684,7 @@ class GameScene extends Phaser.Scene {
   warpIn(kind, [cx, cy], air, elite) {
     if (this.state === 'dead') return;
     const x = cx * TS + 8, y = air ? cy * TS + 16 : (cy + 1) * TS;
-    const big = kind === 'boss';
+    const big = !!ENEMY[kind].intro?.big;                                // the Smelter: a wide beam, and the camera on it before it lands
     const beam = this.add.image(x, y, 'beam').setOrigin(0.5, 1).setBlendMode(ADD).setTint(big ? 0xff8a20 : 0xff50d0).setAlpha(0).setScale(big ? 5 : 1.2, big ? 2 : 1.4).setDepth(17);
     this.tweens.add({ targets: beam, alpha: 0.9, scaleX: big ? 3 : 0.6, duration: big ? 1300 : 700, ease: 'Quad.easeIn' });
     this.spawnLight(x, y - 16, 'ring', big ? 0xffa040 : 0xff80e0, big ? 4 : 1.4, 0.2, 0.8, big ? 1.3 : 0.7);
@@ -3698,12 +3704,8 @@ class GameScene extends Phaser.Scene {
       if (this.mutator === 'swarm' && !SWARM_SKIP.has(kind)) { e.def = Object.assign({}, e.def, { hp: e.def.hp * 0.67 }); e.hp = e.def.hp; }
       if (elite) this.makeElite(e, elite);
       if (isHumanoid(e)) { e.lkx = this.player.x; e.lky = this.player.y; e.lkT = now; this.alertHumanoid(e, now, false); }
-      if (big) { this.boss = e; BUS.emit('boss', 'THE SMELTER', 'FOUNDRY WARDEN'); BUS.emit('flash', 0.35); this.shake(500, 0.012); }
-      if (kind === 'jugg') { this.boss = e; BUS.emit('minibar', 'JUGGERNAUT'); BUS.emit('callout', 'JUGGERNAUT'); this.shake(400, 0.01); Sfx.roar(); }
-      if (kind === 'foreman') { this.boss = e; BUS.emit('boss', 'THE FOREMAN', 'YARD BOSS'); BUS.emit('flash', 0.35); this.shake(500, 0.012); Sfx.roar(); this.camFocus = { x: e.x, y: e.y - 30, until: this.time.now + 2400 }; }
-      if (kind === 'wyrm') { this.boss = e; BUS.emit('minibar', 'SLAG WYRM'); BUS.emit('callout', 'SLAG WYRM'); this.shake(400, 0.01); Sfx.roar(); }
-      if (kind === 'gunship') { this.boss = e; BUS.emit('minibar', 'GUNSHIP'); BUS.emit('callout', 'GUNSHIP INBOUND'); this.shake(400, 0.008); Sfx.roar(); }
-      if (e.def.title) this.xbIntro(e);                                   // the expansion bosses: title card, boss bar, camera
+      const intro = e.def.intro || (e.def.title && { card: e.def.title, cam: 20 });   // an expansion boss's title is its card
+      if (intro) this.bossIntro(e, intro);
       this.spawnLight(x, e.y, 'glow', 0xff60e0, 1.5, 3.5, 1, 0.3);
       this.spawnLight(e.x, e.y, e.def.key + '_w', 0xffffff, 1.6, 1, 1, 0.25, e.fr, e.flipX);
       this.fx.emit(x, e.y, { n: 24, speed: [40, 180], life: [0.3, 0.7], size: [3, 1], cols: [0xffffff, 0xffa0f0, 0xff40c0], add: true, drag: 2 });
@@ -3810,7 +3812,6 @@ class GameScene extends Phaser.Scene {
     if (e.kind === 'screamer') { if (e.ai === 'dive') this.screamerBoom(e); return; }
     if (e.kind === 'cloaker') return;                                  // it only hurts when it means to (the strike)
     if (e.kind === 'gnat') { if (this.hurtPlayer(TUNE.GNAT.sting, e.x, { knock: false, srcY: e.y })) { e.hp = 0; this.killEnemy(e, 0, 0, 'sting'); } return; }   // stings and dies
-    if (e.kind === 'wyrm' || e.kind === 'wyrmseg') { this.wyrmTouch(e); return; }
     if (e.tbHeld || e.netT > 0 || e.kind === 'claw' || e.kind === 'echo') return;   // held in a beam or a net, it bites nobody; the claw hurts by grabbing; the echo only shoots
     if (e.def.contact && this[e.def.contact](e, p)) return;            // its own touch (a blast, a clamp, a rake) instead of the bite
     if (e.kind === 'pilferer') { if (e.ai === 'seek') this.pilfer(e); return; }
