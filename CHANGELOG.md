@@ -7,6 +7,27 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Added
 
+- **Foes mind the scenery.** A humanoid within 80 px of a drum that's alight runs clear of the blast and calls
+  DRUM! (35 / 70 / 90% of them notice on Easy / Normal / Brutal), so a second shot that sets the drum off at once is
+  the sure kill. No gunman picks a spot beside a drum or on burning ground. A squad's enforcers take turns: two
+  within 320 px start lining up at least 260 ms apart, so their bursts roll instead of landing as one. On Normal and
+  Brutal, with you at 35 HP or less, gunmen pick spots at 72% of their usual range and call PUSH IN!
+  `dev/playtest/tactics.js` checks all four.
+- **Foes use what they know.** On Normal and Brutal an enforcer that lost sight of you 0.3 to 1.4 s ago fires a burst
+  at where it last saw you and calls PIN HIM! (one in the squad every 5 s), so coming back round the same corner
+  costs you. A rocketeer holds its shot while another foe is within 35 px of you and calls CLEAR OUT!; after four
+  holds of 0.3 s it fires anyway. A grunt or heavy charging you jumps a burning patch it can clear instead of
+  running through it (40 / 80 / 100% of them on Easy / Normal / Brutal). `dev/playtest/tactics.js` checks all
+  three.
+- **Fights show more of what happens in them**, all of it cosmetic and outside the seeded random numbers. A foe
+  under 35% health shows it: machines spark and smoke, flesh bleeds, slag sheds embers. A blast throws grit that
+  bounces off the tiles, a second ring, drifting embers and a ring of dust along the floor under it. Burning ground
+  sheds embers. Every fifth kill of a chain rings round you, a long fall draws wind lines, being thrown upward in
+  mid air leaves a ring where your feet were, and a gun glints as you draw it.
+- **More to see in a fight**, all of it cosmetic. A foe glints as it starts a wind-up, a lunge, leap, dash or charge
+  leaves afterimages, a big foe lands in a ring of dust, an enemy bullet that just misses you leaves a streak where
+  it passed, and the lens bulges when you take a hit (with post FX on). None of it draws a seeded random number:
+  the eight Normal campaign seeds play out line for line as before with it in.
 - `compare.mjs` now watches what each kind does, not only how it spawns, draws and dies (#217). A new `act` case
   aggroes the kind 7 tiles from a still player on a cleared floor and runs the game for 4 seconds (8 for a boss or
   mini-boss, from 13 tiles), listing every enemy bullet, bolt and projectile with its frame, texture, body size,

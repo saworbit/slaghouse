@@ -180,7 +180,16 @@ A kind that shoots aims with `this.aimLead(x, y, speed)` (or `this.leadAngle(e, 
 the shared `TUNE.AI.lead` scale for each difficulty. Every bullet it takes from `this.ebullets` sets `keg: null`: the
 pool reuses bullets, and a bullet that keeps an old `keg` sets that drum burning. A humanoid can reuse the squad
 helpers: `startSearch` and `searchStep` when it loses you, `underFire` and `coverMe` when it is hit hard, and
-`bark(e, text)` to show what it does. `dev/playtest/tactics.js` checks the shared behaviour.
+`bark(e, text)` to show what it does. `evade` already runs it clear of rockets, grenades and burning drums, and
+`pickPosition` keeps it off drums and burning ground. A kind that throws a blast can ask `mateNear` whether one of
+its own stands where the blast would land, as the rocketeer does, and a ground kind that runs at you can ask
+`fireAhead` for the burning patch in its way, as `updateWalker` does. `dev/playtest/tactics.js` checks the shared
+behaviour.
+
+The cosmetic layer picks up a new kind by its AI state names (`polFoes` in `src/game.js`): `windup`, `wind` or `tell`
+glints as it starts, and `lunge`, `leap`, `dash`, `bash`, `dive` or `charge` leaves afterimages while it moves fast.
+A kind with 40 HP or more shows it once it is under 35%: sparks and smoke if its record says `mech`, embers if
+`molten`, blood otherwise.
 
 A full boss sets `boss: true` and a mini-boss `miniBoss: true`. Every shared rule reads those flags, never the kind
 (#177): neither is made an elite, doubled by SWARM, made to panic when it burns, frozen by stasis, hasted by an

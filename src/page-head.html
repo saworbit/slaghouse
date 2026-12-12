@@ -350,8 +350,18 @@
                           where you were heading, one watches the spot, the rest check behind. On Normal and
                           Brutal an enforcer sets a drum within 50 px of you burning (never with an ally by
                           it or you in the line; 7 s cooldown). Humanoids within 260 px that see an ally die
-                          learn where you are. Barks over their heads (FLANKING!, COVER ME!, ...) are display
-                          only and draw no random numbers.
+                          learn where you are. A humanoid within 80 px of a drum that's alight runs clear of
+                          the blast (35 / 70 / 90% of them notice on Easy / Normal / Brutal), and no gunman
+                          picks a spot beside a drum or on burning ground. Enforcers within 320 px of each
+                          other start lining up at least 260 ms apart, so their bursts roll (covering fire
+                          doesn't wait). On Normal and Brutal, with you at 35 HP or less, gunmen pick spots
+                          at 72% of their usual range. A grunt or heavy charging you hops a burning patch it
+                          can clear (40 / 80 / 100% of them). On Normal and Brutal a rocketeer holds its shot
+                          while another foe is within 35 px of you (0.3 s at a time, four times at most), and
+                          an enforcer that lost sight of you 0.3 to 1.4 s ago fires a burst at where it last
+                          saw you (70 to 300 px off, 5 s cooldown across the squad; it tracks you again if you
+                          step back out). Barks over their heads (FLANKING!, COVER ME!, ...)
+                          are display only and draw no random numbers.
     Tick 12 HP .......... 150 px/s crawler, 230 px/s leap; arms on contact (350 ms beeping fuse),
                           blast radius 46, 40->12 dmg; dead ticks still pop, so they chain.
     Rocketeer 70 HP ..... humanoid launcher trooper; keeps ~165 px away, 0.75 s orange laser (locks at 60%),

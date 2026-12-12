@@ -1148,6 +1148,9 @@ Object.assign(GameScene.prototype, {
         }
         if (c.onGround && !e.navAir && e.repickT <= 0) { e.repickT = rand(3, 4.5); if (!this.pickPosition(e, 'attack')) this.pathTo(e, navBelow(e.lkx, e.lky - 4), 160); }
         if (c.canSee && c.onGround && !e.navAir && e.fireCd <= 0 && c.dist < 340 && c.dist > 60) {
+          const pb = this.player.body;                           // a squadmate on top of you would wear the blast: wait for it to clear, but not for ever
+          if (this.runDiff > 0 && (e.heldN || 0) < TUNE.AI.clearMax && this.mateNear(e, pb.center.x, pb.bottom - 4, T.blast.radius * TUNE.AI.clearK)) { e.heldN = (e.heldN || 0) + 1; e.fireCd = 0.3; this.bark(e, 'CLEAR OUT!'); return 'path'; }
+          e.heldN = 0;
           this.aimStart(e, now, T.aimMs); e.aimA = this.rocketAim(e); Sfx.charge(0.6); return 'hold';
         }
         return 'path';
@@ -4114,6 +4117,13 @@ Object.assign(GameScene.prototype, {
         if (adx < 8) speed = 0;
         e.jumpCd -= dt;
         if (e.jumpCd <= 0 && (wall || (dy < -36 && adx < 120))) { b.velocity.y = -D.jumpV; e.jumpCd = rand(1.1, 1.8); speed = D.chase; }
+        const P = ground && !wall && !(e.burnT > 0) && !D.slagproof && !D.molten ? this.fireAhead(b.center.x, b.bottom, e.dir, 22 + b.halfWidth) : null;
+        if (!P) e.fireSeen = null;
+        else if (e.fireSeen !== P) {                                    // burning ground in its way: it decides once for each patch whether to jump it
+          e.fireSeen = P;
+          const air = 2 * D.jumpV * 0.8 / this.physics.world.gravity.y;   // s in the air off a hop
+          if (adx > P.w + 30 && P.w + 2 * b.halfWidth + 12 < D.chase * air && Math.random() < TUNE.AI.fireHop[this.runDiff]) { b.velocity.y = -D.jumpV * 0.8; b.velocity.x = e.dir * D.chase; e.jumpCd = Math.max(e.jumpCd, 0.6); this.fxDust(b.center.x, b.bottom, 3); }
+        }
         if (heavy) {
           e.leapCd -= dt;
           if (e.leapCd <= 0 && adx < 150 && adx > 30 && Math.abs(dy) < 50 && e.sees) { e.ai = 'windup'; e.aiUntil = now + 480; e.leapCd = rand(2.6, 3.4); Sfx.charge(0.7); }
@@ -4247,10 +4257,20 @@ Object.assign(GameScene.prototype, {
         }
         if (c.canSee && c.onGround && !e.navAir && e.fireCd <= 0 && this.runDiff > 0 && now > this.kegT) {   // a drum by your feet: light it
           const k = this.barrelNearYou(e);
-          if (k) { this.kegT = now + TUNE.AI.kegCd; e.keg = k; this.aimStart(e, now, T.aimMs); e.aimA = Math.atan2(k.y - 1 - (e.y - 2), k.x - e.x); this.bark(e, 'BARREL!'); Sfx.laser(); return 'hold'; }
+          if (k) { this.kegT = now + TUNE.AI.kegCd; e.keg = k; e.pin = false; this.aimStart(e, now, T.aimMs); e.aimA = Math.atan2(k.y - 1 - (e.y - 2), k.x - e.x); this.bark(e, 'BARREL!'); Sfx.laser(); return 'hold'; }
         }
         if (c.canSee && c.onGround && !e.navAir && e.fireCd <= 0 && c.dist < 300) {
+          const lead = this.volleyBy;                            // a squadmate has just started lining up: wait a beat, so the bursts roll instead of landing as one
+          if (!e.snapAim && lead && lead !== e && lead.alive && now >= this.volleyT && now - this.volleyT < TUNE.AI.volleyGap && Math.hypot(lead.x - e.x, lead.y - e.y) < TUNE.AI.volleyR) { e.fireCd = 0.08; return 'path'; }
+          this.volleyBy = e; this.volleyT = now; e.pin = false;
           this.aimStart(e, now, T.aimMs); e.aimA = this.leadAngle(e); Sfx.laser(); return 'hold';
+        }
+        if (!c.canSee && c.onGround && !e.navAir && e.fireCd <= 0 && this.runDiff > 0 && now > this.pinT && now - e.lastSeenT > TUNE.AI.pinFrom && now - e.lastSeenT < TUNE.AI.pinTo) {   // you've just ducked out of sight: a burst at the corner you went round
+          const sy = e.y - 2, d = Math.hypot(e.lkx - e.x, e.lky - sy);
+          if (d > 70 && d < 300 && this.los(e.x, sy, e.lkx, e.lky - 2)) {
+            this.pinT = now + TUNE.AI.pinCd; e.pin = true;
+            this.aimStart(e, now, T.aimMs); e.aimA = Math.atan2(e.lky - sy, e.lkx - e.x); this.bark(e, 'PIN HIM!'); Sfx.laser(); return 'hold';
+          }
         }
         return 'path';
       }
@@ -4259,10 +4279,11 @@ Object.assign(GameScene.prototype, {
         if (keg) {                                             // on the drum: it doesn't need to see you, only the drum
           if (!keg.active || keg.burning || keg.fuse > 0 || !this.los(e.x, e.y - 2, keg.x, keg.y - 4)) { e.keg = null; e.ai = 'engage'; e.fireCd = 0.3; return 'hold'; }
           e.aimA = Math.atan2(keg.y - 1 - (e.y - 2), keg.x - e.x);
-        } else if (k < 0.7) e.aimA = this.leadAngle(e);       // tracks, then locks: the last 30% is your dodge window
-        if (!keg && !c.canSee && k < 0.5) { e.ai = 'engage'; e.fireCd = 0.35; return 'hold'; }
+        } else if (e.pin && c.canSee) e.pin = false;          // you stepped back out: it's a shot at you again
+        else if (k < 0.7 && !e.pin) e.aimA = this.leadAngle(e);   // tracks, then locks: the last 30% is your dodge window
+        if (!keg && !e.pin && !c.canSee && k < 0.5) { e.ai = 'engage'; e.fireCd = 0.35; return 'hold'; }
         if (k < 0.7 && c.onGround && this.underFire(e, now)) {   // shot up while lining up: it gives up the shot and ducks
-          e.keg = null; e.suppCd = now + TUNE.AI.suppressCd; e.ai = 'cover'; e.reloadT = 0.7; e.aiUntil = now + 1800; e.fireCd = 0.3; this.pickPosition(e, 'cover'); this.coverMe(e); return 'path';
+          e.keg = null; e.pin = false; e.suppCd = now + TUNE.AI.suppressCd; e.ai = 'cover'; e.reloadT = 0.7; e.aiUntil = now + 1800; e.fireCd = 0.3; this.pickPosition(e, 'cover'); this.coverMe(e); return 'path';
         }
         if (now >= e.aiUntil) { e.ai = 'burst'; e.shotsLeft = T.burst; e.shotT = 0; }
         return 'hold';
@@ -4272,7 +4293,7 @@ Object.assign(GameScene.prototype, {
         if (e.shotT <= 0 && e.shotsLeft > 0) { this.enforcerShoot(e); e.shotsLeft--; e.shotT = T.burstGap / 1000; }
         if (e.shotsLeft <= 0 && e.shotT <= 0) {
           if (e.keg && e.keg.active && !e.keg.burning && !(e.keg.fuse > 0)) this.kegT = now + 1200;   // the drum's still cold: it, or another, can try again soon
-          e.bursts++; e.fireCd = rand(0.7, 1.1); e.keg = null;
+          e.bursts++; e.fireCd = rand(0.7, 1.1); e.keg = null; e.pin = false;
           if (e.bursts >= 2) { e.bursts = 0; e.ai = 'cover'; e.reloadT = 1.4; e.aiUntil = now + 2600; this.pickPosition(e, 'cover'); this.coverMe(e, true); }
           else e.ai = 'engage';
         }
