@@ -50,7 +50,9 @@ wobble, lightning jitter) draws from the cosmetic generator in `src/util.js` ins
 `fxRandom()`, and particles with `this.fx.emit(x, y, { ..., cosmetic: true })`. Cosmetic particles also run in
 their own list (`this.cfx`, the emitter's `twin`). Sharing one list, a cosmetic particle's lifetime decided when the
 seeded ones swapped places in it, and so the order that blood and slag drops painted the level in and drew
-`Math.random` for it. Don't give a cosmetic emit `mode: 2` (paint); the twin doesn't paint. These also draw `Math.random` or
+`Math.random` for it. A cosmetic emit with `mode: 2` paints through the twin's own callback, `gorePaintDrop`, which
+draws the cosmetic generator. Cosmetic paint on the level goes through the `gorePaint*` methods in
+`src/game-world.js`, never `paintSplat`, `paintDrop`, `paintScorch` or `paintHole`, which draw `Math.random`. These also draw `Math.random` or
 change timing, so keep them out of shared paths unless the change is meant to play differently: `rand`, `randi`,
 `pick`, `this.shake()` (Phaser's camera shake draws every frame), `hitStop` and `slowmoUntil`. Content that the
 campaign never issues or spawns can use them freely in its own code.

@@ -7,6 +7,18 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Added
 
+- **More gore, more wreckage**, all of it cosmetic and outside the seeded random numbers. A hit sprays blood out the
+  far side of a foe. A kill throws more than twice the blood, scraps of the body that bounce and smear what they
+  hit, bone chips and a red haze. It leaves a pool that spreads over two seconds, streaks that run down the walls
+  within 3 tiles and a ceiling within 5 tiles that drips for 3 to 6 seconds. Machines bleed oil, shed bolts and
+  smoke; slag spits cinders that char the floor. A corpse that bursts and your own death do the same. A blast
+  throws rubble and burning debris, scorches and cracks the nearest tiles, shakes dust off the ceilings round it and
+  leaves a column of smoke. A broken tile or prop throws more rubble, and a bullet chips the wall it hits. Chunks and
+  bodies smear the floor they slide on. You bleed when you lose health, drip at 30 HP or less, and track boot
+  prints out of a fresh pool. A kill-cam sends a geyser up off the last kill. Cosmetic particles can now paint the
+  level (`gorePaintDrop`), and their pool holds 2400, up from 900. `dev/playtest/gore.js` checks a hit, a kill and its pool, a burst
+  corpse, a blast, a broken tile, a chipped wall, a kill-cam, a hurt player, wet boots and your death, and that the
+  layer draws no `Math.random`.
 - Three play-test checks for the campaign bot's fire edge and Slag Wyrm rules, which only seeded campaigns exercised.
   With a burning patch between the bot and a grunt, it must wait at the edge without a burn and then hurt the grunt.
   With a Slag Wyrm made to skim along its floor, and one made to breach under it, the head must miss it. Each fails

@@ -143,6 +143,7 @@ class GameScene extends Phaser.Scene {
     this.applyCamera(0);
     this.initPostFx();
     this.polInit();                                                      // expansion: polish (cosmetic only)
+    this.goreInit();   // expansion: gore (cosmetic only)
     const onResume = () => {                                           // back from the pause menu: no stale presses, no stray shot
       this.paused = false; Music.paused = false; this.input.keyboard.resetKeys();
       this.input.setDefaultCursor('none'); this.nextFire = Math.max(this.nextFire, this.time.now + 220); this.kickQueued = false; this.mineQueued = false;
@@ -593,6 +594,7 @@ class GameScene extends Phaser.Scene {
     this.updateFxSprites(dt);
     this.updateStyle(dt);
     this.fx.update(dt); this.fx.draw();
+    this.goreUpdate(dt, now);   // expansion: gore (cosmetic only)
     this.polUpdate(dt, now);                                             // expansion: polish (cosmetic only)
     Sfx.arcSet(now < this.arcActiveUntil && this.state !== 'dead');
     Sfx.flameSet(now < this.flameActiveUntil && this.state !== 'dead');
@@ -1117,6 +1119,7 @@ class GameScene extends Phaser.Scene {
     this.fxSparks(x, y, b.kind === 'nail' ? 4 : 3, nAng, 1.7, [40, 170]);
     this.fxDust(x, y, 1);
     this.paintHole(x + ca * 1.5, y + sa * 1.5);
+    this.goreImpact(x, y, nAng);   // expansion: gore (cosmetic only)
     if (b.kind === 'ember' && Math.random() < TUNE.DRAGON.patch) this.spawnFirePatch(x, y - 4);   // embers light the floor
     this.damageTile(Math.floor((x + ca * 1.5) / TS), Math.floor((y + sa * 1.5) / TS), b.kind === 'pellet' ? 4 : b.kind === 'parry' ? 40 : b.kind === 'rivet' ? 3 : 5);
     if (b.kind === 'nail') {
@@ -1261,6 +1264,7 @@ class GameScene extends Phaser.Scene {
     if (dp < 150) this.zoomPunch = Math.max(this.zoomPunch, 0.04 * s);
     if (dp < 260 && s > 0.5) this.warpPulse(0.07 * Math.min(1.5, s) * (1 - dp / 260));   // shockwave warp (post FX)
     this.polBoom(x, y, s, style);                                       // expansion: polish (cosmetic only)
+    this.goreBoom(x, y, s, style);   // expansion: gore (cosmetic only)
     Sfx.explosion(clamp((1 - dp / 600) * Math.min(1, s + 0.2), 0.3, 1));
   }
 
@@ -1372,6 +1376,7 @@ class GameScene extends Phaser.Scene {
     if (hs) { this.headshots++; Sfx.ding(); this.fxBlood(e.body.center.x, e.body.top, 8, -Math.PI / 2, 1.0, [60, 200]); }
     if (!quiet) BUS.emit('hitmark', e.hp <= 0, !!hs);
     if (!quiet) this.polHit(e, dx, dy, src, dmg);                       // expansion: polish (cosmetic only)
+    if (!quiet) this.goreHit(e, dx, dy, src, dmg);   // expansion: gore (cosmetic only)
     if (!quiet && (!rapid || Math.random() < 0.25)) Sfx.confirm(e.hp <= 0);
     if (e.hp <= 0) { this.killEnemy(e, dx, dy, src); return; }
     if (!rapid && !quiet) Sfx.hit();
@@ -1412,7 +1417,7 @@ class GameScene extends Phaser.Scene {
   // the camera, which the play-test bot's idle aim reads the pointer through; and it only reads the scene. So the
   // seeded campaigns play out the same with or without it.
   polInit() {
-    this.cfx = new FX(this, 900, 12); this.cfx.solid = (x, y) => this.solidAt(x, y);   // flecks and sparks bounce off tiles (mode 1); nothing here paints (mode 2)
+    this.cfx = new FX(this, 2400, 12); this.cfx.solid = (x, y) => this.solidAt(x, y);   // flecks and sparks bounce off tiles (mode 1); goreInit gives it a paint of its own (mode 2)
     this.fx.twin = this.cfx;                                             // every cosmetic emit in the scene lands here too, out of the seeded list
     this.polG = this.add.graphics().setDepth(16.5).setBlendMode(ADD);   // impact stars, shock rings, dash streaks, twinkles
     this.polPops = []; this.polPopI = 0; this.polMarks = []; this.polFree = []; this.polDrawn = false;
@@ -1634,6 +1639,7 @@ class GameScene extends Phaser.Scene {
       this.fx.emit(cx, cy, { n: 6, speed: [30, 120], life: [0.15, 0.35], size: [2, 1], cols: [0xffe080, 0xff8a20, 0x9a1414], g: 300, mode: 1 });
       if (Math.random() < 0.5) this.fxBlood(cx, cy, 2, 0, Math.PI * 2, [20, 80]);
       Sfx.gnatPop(); this.addStyle(6);
+      this.goreKill(e, cx, cy, dx, dy, src, false);   // expansion: gore (cosmetic only)
       if (e.glow) e.glow.setVisible(false);
       if (this.locks.length) this.locks = this.locks.filter(o => o !== e);
       e.disableBody(true, true);
@@ -1725,6 +1731,7 @@ class GameScene extends Phaser.Scene {
     e.setScale(1);
     if (!rag && !hay) this.spawnLight(e.x, e.y, e.def.key + '_w', 0xffffff, 1, 1.8, 0.9, 0.14, e.fr, e.flipX);   // white silhouette "pop"
     this.polKill(e, cx, cy, dx, dy);                                    // expansion: polish (cosmetic only)
+    this.goreKill(e, cx, cy, dx, dy, src, rag);   // expansion: gore (cosmetic only)
     e.disableBody(true, true);
     const now = this.time.now;                                       // kill chain: next kill within 2.6 s keeps it going
     this.combo = now - this.lastKillT < 2600 ? this.combo + 1 : 1;
