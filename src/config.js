@@ -323,9 +323,9 @@ const OPTS = { shake: optNum('shake', 1, 0, 1), music: optNum('music', 1, 0, 1),
 // and smear take these colours instead. Four of each, as BLOOD_NUM and BLOOD_CSS have, so the seeded draws that pick
 // one are the same in number.
 const DRY_COLS = {
-  char: { num: [0x1a0f0a, 0x2a140a, 0x100a08, 0x3a2418], css: ['#1a0f0a', '#2a140a', '#100a08', '#3a2418'], mist: [0x3a3632, 0x1e1c1b], tint: 0x4a3a30 },
-  ice:  { num: [0xc8e8f8, 0x9accec, 0xe8f6ff, 0x7ab0d8], css: ['#c8e8f8', '#9accec', '#e8f6ff', '#7ab0d8'], mist: [0xe8f6ff, 0xa8dcff], tint: 0xa8dcff },
-  melt: { num: [0x6ad020, 0x3a9010, 0xa0f040, 0x2a6a0c], css: ['#6ad020', '#3a9010', '#a0f040', '#2a6a0c'], mist: [0x6ad020, 0x2a6a0c], tint: 0x8ad040 },
+  char: { num: [0x1a0f0a, 0x2a140a, 0x100a08, 0x3a2418], css: ['#1a0f0a', '#2a140a', '#100a08', '#3a2418'], mist: [0x3a3632, 0x1e1c1b], tint: 0x4a3a30, lens: [0x100a08, 0x2a140a] },
+  ice:  { num: [0xc8e8f8, 0x9accec, 0xe8f6ff, 0x7ab0d8], css: ['#c8e8f8', '#9accec', '#e8f6ff', '#7ab0d8'], mist: [0xe8f6ff, 0xa8dcff], tint: 0xa8dcff, lens: [0x7ab0d8, 0xc8e8f8] },
+  melt: { num: [0x6ad020, 0x3a9010, 0xa0f040, 0x2a6a0c], css: ['#6ad020', '#3a9010', '#a0f040', '#2a6a0c'], mist: [0x6ad020, 0x2a6a0c], tint: 0x8ad040, lens: [0x2a6a0c, 0x6ad020] },
 };
 const DRY_KILL = { flame: 'char', burn: 'char', lance: 'char', arc: 'char', shock: 'char', tether: 'char', microwave: 'char', cryo: 'ice', shatter: 'ice', acid: 'melt', gas: 'melt' };
 const GORE_NAMES = ['LESS', 'NORMAL', 'MORE'], GORE_AMT = [0, 1, 1.7];   // OPTIONS: how much the gore layer adds. LESS is none of it: the blood and chunks the game itself throws stay
