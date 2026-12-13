@@ -220,6 +220,9 @@ window.labSweep = section => {
         const g = load('machinery'), belt = g.belts[0];
         const x = belt.x0 + 32; g.player.body.reset(x, belt.y - 12); T.run(350);
         if ((g.player.x - x) * Math.sign(belt.v) < 3) fail('belt did not carry the player');
+        const deck = g.belts[2], end = deck.v < 0 ? deck.x0 : deck.x1, k = g.barrelList.find(o => o.active);   // an upper belt ends where its deck ends: a drum rides off and drops
+        if (!k) fail('fixture: no drum in the Machinery Floor');
+        else { k.body.reset(end - Math.sign(deck.v) * 24, deck.y - 12); T.run(4000); if (k.active && k.y < deck.y + 16) fail(`a drum on an upper belt stopped at the end of the deck (y ${Math.round(k.y)}, deck ${deck.y}), want it to ride off and fall`); }
       },
       presses(fail) {
         const g = load('machinery'), press = g.presses[2]; // the two floor presses sit over moving belts

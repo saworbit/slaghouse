@@ -714,7 +714,7 @@
                           control. Hotkeys, cycling and the wheel share the issued arsenal. Earlier checkpoints
                           keep their equipped weapon. OVERTIME, DAILY and BOSS RUSH start with the full arsenal.
     Belts + presses ..... ARENA 03: four belts (60 px/s on the floor, 50 on the upper decks) carry you, foes, drums,
-                          gibs and corpses. Three crusher presses (under the upper belts and over the control block)
+                          gibs and corpses, and carry them off the end of an upper deck. Three crusher presses (under the upper belts and over the control block)
                           run on a cycle: 0.6 s tell (red light, dust, creak), 0.1 s slam (40 to you and a fling,
                           200 to foes, 60 to bosses; drums go off, props under them are crushed, corpses burst),
                           0.45 s hold, 1 s rise. Switched off (the campaign, outside Meltdown) they park at the top,
@@ -24822,13 +24822,14 @@ Object.assign(GameScene.prototype, {
 
   // ================================================================== sorting line round ====
   // ---------------------------------------------------------------- belts + presses ----
-  // ARENA 03. Belts carry anything standing on them (you, foes, drums, gibs, corpses). Presses hang over three of
+  // ARENA 03. Belts carry anything standing on them (you, foes, drums, gibs, corpses), until no part of it is on the
+  // belt: off the end of an upper deck it falls. Presses hang over three of
   // them: every few seconds a 0.6 s tell (light, dust, creak), a 0.1 s slam (40 to you and a fling, 200 to foes, 60 to
   // a boss; drums go off, corpses burst), a 0.45 s hold and a 1 s rise.
   updateBelts(dt, now) {
     const g = this.beltG; g.clear();
     if (!this.belts.length || (this.campaign && this.campaignMachinery !== 'belts' && this.campaignMachinery !== 'presses')) return;
-    const pb = this.player.body, onB = (b, B) => (b.blocked.down || b.touching.down) && Math.abs(b.bottom - B.y) < 3 && b.center.x > B.x0 && b.center.x < B.x1;
+    const pb = this.player.body, onB = (b, B) => (b.blocked.down || b.touching.down) && Math.abs(b.bottom - B.y) < 3 && b.right > B.x0 && b.left < B.x1;   // any part of it on the belt, so the belt carries it clear of its end and off a deck
     for (const B of this.belts) {
       const d = B.v * dt;
       g.fillStyle(0xc8a040, 0.55);                                        // chevrons crawling along the belt

@@ -594,6 +594,8 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Fixed
 
+- A drum, a chunk or a foe that rode an upper belt in ARENA 03 stopped on the last tile of the deck. The belt let
+  go when its middle crossed the end. The belt now carries it until no part of it is on the belt, so it falls.
 - A kill by fire, current, cold or acid no longer throws red. The game's own blood, its haze and what the chunks
   trail and smear take char, ice or sludge colours for that kill. Each colour set has four entries like the red
   one, so the seeded draws are the same in number: eight seeded campaigns play out line for line as before.
