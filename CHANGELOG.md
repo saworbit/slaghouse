@@ -298,6 +298,9 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Changed
 
+- The README's arena rules now cover spreading fire, cave-ins, oil slicks, frightened foes, lasting corpses and the
+  carnage score. The play-test guide says how to read a lost Brutal seed and when one is only the order of the
+  random numbers.
 - **The site follows `main`.** The `Pages` workflow now publishes on every push to `main`, not only on a `vX.Y.Z`
   tag, so <https://saworbit.github.io/slaghouse/> always has the latest merged build.
 
