@@ -13,6 +13,7 @@
 //   - each weapon's own kill (goreStyle): a fan, a cut, a jet and a wall mark, a floor spray, eight jets; ash, sparks,
 //     shards or sludge with no blood
 //   - OPTIONS, GORE: LESS adds nothing, MORE adds 1.7 times the blood and more scraps
+//   - a still room after a fight (goreUpdate): flies, smoke off the blast, steam off the pool and haze; none with a foe in
 //   - losing health (goreUpdate): blood off the player
 //   - standing in a fresh pool (goreUpdate): wet boots
 //   - the player's death (goreUpdate): blood and scraps
@@ -148,6 +149,18 @@ e = foe('enforcer');                                               // a headshot
         T.run(3000); clear();
       }
 
+      {                                                                  // the aftermath: a still room after a fight, then a foe walks in
+        for (const o of g.enemies.getChildren()) if (o.alive) { o.alive = false; o.disableBody(true, true); }
+        const b = foe(); g.damageEnemy(b, b.hp + 1, 1, 0, 'nail');       // a corpse, and a blast beside it
+        g.boomFx(b.body.center.x, b.body.center.y, 1); g.goreStain(b.body.center.x, b.body.bottom, 6);
+        T.run(1500); clear(); T.run(3500);
+        const flies = bit(0x9a9080), smoke = bit(0x8a847c), steam = bit(0xd8c8c8), haze = bit(0x6a6660);
+        want(flies >= 2 && smoke >= 2 && steam >= 1 && haze >= 1, `a still room after a fight: want flies (${flies}), smoke off the blast (${smoke}), steam off the pool (${steam}) and haze (${haze})`);
+        const live = foe(); clear(); T.run(1500);
+        want(bit(0x9a9080) + bit(0x8a847c) + bit(0x6a6660) === 0 && g.goreQuiet === 0, 'a foe in the room: want no flies, smoke or haze');
+        live.alive = false; live.disableBody(true, true); T.run(300); clear();
+      }
+
       const r0 = Math.random; let draws = 0;
       Math.random = () => { draws++; return r0(); };
       try {
@@ -159,6 +172,9 @@ e = foe('enforcer');                                               // a headshot
         g.goreCam = -1;
         const upd = g.update; g.update = () => {};                        // step the gore layer and its particles alone: the game itself draws Math.random every frame
         for (let i = 0; i < 240; i++) { g.goreUpdate(1 / 60, g.time.now + i * 16.7); g.cfx.update(1 / 60); }
+        e.alive = false; g.goreQuiet = 3; g.goreScars.push({ x, y });      // and the aftermath: the room still, with a scar, a pool and what's lying about
+        for (let i = 0; i < 120; i++) { g.goreUpdate(1 / 60, g.time.now + i * 16.7); g.cfx.update(1 / 60); }
+        e.alive = true;
         g.update = upd;
       } finally { Math.random = r0; }
       want(draws === 0, `the whole layer: want no Math.random draw, got ${draws}`);

@@ -3473,6 +3473,7 @@ Object.assign(GameScene.prototype, {
     this.goreBits = []; this.goreBitI = 0;
     for (let i = 0; i < 70; i++) { const g = this.add.image(-99, -99, 'g_chunk').setVisible(false).setDepth(5.9); g.on = false; this.goreBits.push(g); }   // scraps: sprites with their own little physics, no bodies
     this.gorePools = []; this.goreDrips = []; this.goreLeaks = []; this.goreSmokes = []; this.goreEmbers = []; this.goreTrailT = 0;
+    this.goreScars = []; this.goreLullT = 0; this.goreQuiet = 0;         // the aftermath: where blasts landed, and how long the room has been still
     this.goreT = 0; this.goreWet = 0; this.goreWetCol = '154,20,20'; this.goreStepX = 0; this.goreCam = 0; this.goreBleedT = 0; this.goreHp = null; this.goreDead = false; this.goreLast = null;
     this.goreOil = [0x16130f, 0x221c14, 0x0c0b0a, 0x2e2418]; this.goreChar = [0x1a0f0a, 0x2a140a, 0x100a08];
     this.goreKinds = {                                                   // what a weapon's kill looks like (goreStyle), by damage source
@@ -3694,6 +3695,7 @@ Object.assign(GameScene.prototype, {
       }
     }
     if (this.goreSmokes.length < 12) this.goreSmokes.push({ x, y, t: 1.1 * sm, big: sm });
+    if (plain && s > 0.5) { if (this.goreScars.length >= 16) this.goreScars.shift(); this.goreScars.push({ x, y }); }   // the aftermath smokes here
     if (plain && s > 0.5) for (let i = 0; i < 4; i++) {                // cinders left smouldering on the floor round it
       const X = x + crand(-46, 46) * sm, fy = this.solidAt(X, y) ? null : this.floorBelow(X, y, 70);
       if (fy !== null && this.goreEmbers.length < 24) this.goreEmbers.push({ x: X, y: fy - 1, t: crand(2, 4.5) });
@@ -3745,6 +3747,29 @@ Object.assign(GameScene.prototype, {
       if ((E.t -= dt) <= 0) { this.goreEmbers.splice(i, 1); continue; }
       if (fxRandom() < dt * 9) this.cfx.emit(E.x, E.y, { n: 1, angle: -Math.PI / 2, spread: 0.8, speed: [6, 30], life: [0.3, 0.8], size: [1, 1], cols: [0xffe080, 0xff8a20, 0xa02008], add: true, g: -20, drag: 1, cosmetic: true });
       if (fxRandom() < dt * 5) this.cfx.emit(E.x, E.y - 1, { n: 1, angle: -Math.PI / 2, spread: 0.4, speed: [8, 24], life: [0.6, 1.3], size: [2, 4], cols: [0x4a4642, 0x34312f], alpha: [0.35, 0], g: -30, drag: 1.2, cosmetic: true });
+    }
+    // The aftermath. Once the last foe is down the room goes still: for the first 8 seconds smoke threads up from where
+    // the blasts landed and steam comes off the fresh pools, and for as long as it stays still flies gather over the
+    // meat and the bodies, and a thin haze drifts through. The next wave clears the air.
+    if ((this.goreLullT -= dt) <= 0) {
+      this.goreLullT = 0.2;
+      let live = false; for (const e of this.enemies.getChildren()) if (e.alive) { live = true; break; }
+      this.goreQuiet = live || this.state !== 'play' ? 0 : this.goreQuiet + 0.2;
+      if (this.goreQuiet > 0.6 && OPTS.gore) {
+        const q = this.goreQuiet, v = this.cameras.main.worldView;
+        if (q < 8) {
+          for (const S of this.goreScars) if (this.goreSeen(S.x, S.y) && fxRandom() < 0.7) this.cfx.emit(S.x + crand(-12, 12), S.y, { n: 1, angle: -Math.PI / 2, spread: 0.5, speed: [8, 26], life: [1.4, 2.8], size: [3, 9], cols: [0x8a847c, 0x5a5650, 0x34312f], alpha: [0.45, 0], g: -22, drag: 1, jitter: 3, cosmetic: true });
+          for (const P of this.gorePools) if (P.age < 10 && this.goreSeen(P.x, P.y) && fxRandom() < 0.25) this.cfx.emit(P.x + crand(-P.r, P.r), P.y - 1, { n: 1, angle: -Math.PI / 2, spread: 0.4, speed: [6, 20], life: [0.8, 1.6], size: [2, 5], cols: [0xd8c8c8, 0xa89898], alpha: [0.4, 0], g: -18, drag: 1.2, cosmetic: true });
+        }
+        if (q > 2) {                                                     // flies: specks that jitter over what's lying about
+          let n = 0;
+          for (const g of this.gibList) { if (n >= 16) break; if (!g.active || g.shell || g.metal || g.dry || !g.body.blocked.down || fxRandom() > 0.12 || !this.goreSeen(g.x, g.y)) continue; n++; this.cfx.emit(g.x, g.y - 5, { n: 2, speed: [18, 60], life: [0.6, 1.4], size: [2, 1], cols: [0x9a9080, 0x4a4438], randCol: true, drag: 0.6, g: -8, jitter: 5, cosmetic: true }); }
+          for (const rd of this.ragdolls) { if (n >= 22) break; if (!rd.asleep || rd.fade || rd.char >= 0.8 || fxRandom() > 0.5) continue; const p = rd.pts[2]; if (!this.goreSeen(p.x, p.y)) continue; n++; this.cfx.emit(p.x, p.y - 6, { n: 2, speed: [18, 60], life: [0.6, 1.4], size: [2, 1], cols: [0x9a9080, 0x4a4438], randCol: true, drag: 0.6, g: -8, jitter: 7, cosmetic: true }); }
+        }
+        if (fxRandom() < 0.6) this.cfx.emit(v.x + crand(0, v.width), v.y + crand(v.height * 0.3, v.height), { n: 1, angle: crand(-0.2, 0.2), spread: 0.3, speed: [6, 18], life: [2.5, 4.5], size: [10, 22], cols: [0x6a6660, 0x4a4844], alpha: [0.16, 0], g: -4, cosmetic: true });   // haze
+      }
+      if (live && this.goreScars.length && this.goreQuiet === 0 && this.goreWasQuiet > 2) this.goreScars.length = 0;   // a new wave: the old scars stop smoking
+      this.goreWasQuiet = this.goreQuiet;
     }
     if ((this.goreTrailT -= dt) <= 0) {                                  // a foe under 60% health leaves a trail as it moves: blood, or oil off a machine
       this.goreTrailT = 0.09;

@@ -28,14 +28,14 @@ class HudScene extends Phaser.Scene {
     this.wcTitle = new PixelLabel(this, 480, 246, 'hud_wct', { maxChars: 16, scale: 6, rows: CALL_ROWS, shadow, originY: 0.5 }).setDepth(4.6).setVisible(false);
     this.wcSub = new PixelLabel(this, 480, 286, 'hud_wcs', { maxChars: 36, scale: 2, color: '#ffd8a0', shadow, originY: 0.5 }).setDepth(4.6).setVisible(false);
     this.pG = this.add.graphics().setDepth(10);
-    this.pTitle = new PixelLabel(this, 480, 150, 'hud_pt', { text: 'PAUSED', scale: 8, rows: LOGO_ROWS, shadow, originY: 0.5 }).setDepth(11);
+    this.pTitle = new PixelLabel(this, 480, 143, 'hud_pt', { text: 'PAUSED', scale: 8, rows: LOGO_ROWS, shadow, originY: 0.5 }).setDepth(11);
     this.pItems = PAUSE_ITEMS.map(({ id }, i) => new PixelLabel(this, 480, PAUSE_Y0 + i * PAUSE_GAP, 'hud_pi_' + id, { maxChars: 17, text: id.toUpperCase(), scale: 3, color: '#c6ced8', shadow, originY: 0.5 }).setDepth(11));
     this.wheelG = this.add.graphics().setDepth(11.5);                   // Tab: weapon wheel
     this.wheelIcons = WEAPONS.map(w => this.add.image(0, 0, 'icon_' + w.gun).setDepth(12).setVisible(false));
     this.wheelBlurb = new PixelLabel(this, 480, 328, 'hud_wb', { maxChars: 40, scale: 1, color: '#c8d0da', originY: 0.5 }).setDepth(12).setVisible(false);
     this.wheelName = new PixelLabel(this, 480, 282, 'hud_wn', { maxChars: 16, scale: 3, color: '#ffb347', shadow, originY: 0.5 }).setDepth(12).setVisible(false);
     this.wheelKey = new PixelLabel(this, 480, 306, 'hud_wk', { maxChars: 12, scale: 2, color: '#8f9bab', shadow, originY: 0.5 }).setDepth(12).setVisible(false);
-    this.pHint = new PixelLabel(this, 480, 446, 'hud_ph', { maxChars: 37, text: 'W/S PICK  :  A/D CHANGE  :  ESC BACK', scale: 2, color: '#7d8896', shadow, originY: 0.5 }).setDepth(11);
+    this.pHint = new PixelLabel(this, 480, 451, 'hud_ph', { maxChars: 37, text: 'W/S PICK  :  A/D CHANGE  :  ESC BACK', scale: 2, color: '#7d8896', shadow, originY: 0.5 }).setDepth(11);
     this.ctlTitle = new PixelLabel(this, 480, 108, 'hud_ctt', { text: 'CONTROLS', scale: 4, rows: CALL_ROWS, shadow, originY: 0.5 }).setDepth(11);
     this.ctlLines = [this.ctlTitle, ...CONTROL_LINES.map(([t, c], i) => new PixelLabel(this, 480, 146 + i * 26, 'hud_ctl' + i, { maxChars: 80, text: t, scale: 2, color: c || '#c6ced8', shadow, originY: 0.5 }).setDepth(11)),
       new PixelLabel(this, 480, 446, 'hud_ctb', { text: 'ESC / ENTER / CLICK / B : BACK', scale: 2, color: '#7d8896', shadow, originY: 0.5 }).setDepth(11)];
@@ -391,12 +391,12 @@ class HudScene extends Phaser.Scene {
     this.lbT = 2.8; this.lbTitle.setText(name); this.lbSub.setText(sub); this.bossName.setText(name); this.bossDisp = 1;
     this.tweens.killTweensOf(this.call); this.call.setAlpha(0);          // the title card owns the screen
   }
-  onSplat(n) {                                                         // chunky blood blobs that drip and fade
+  onSplat(n, cols) {                                                   // chunky blood blobs that drip and fade; cols: [dark, light] when it isn't blood
     for (let i = 0; i < n && this.splats.length < 28; i++) {
       const r = randi(3, 7) * 4, sat = [];
       for (let j = 0; j < 6; j++) sat.push([randi(-r, r), randi(-r, r), randi(1, 3) * 4]);
       this.splats.push({ x: Math.round(rand(40, VIEW_W - 40) / 4) * 4, y: Math.round(rand(30, VIEW_H - 90) / 4) * 4, r, a: rand(0.55, 0.85),
-                         drip: 0, dripMax: rand(20, 90), sat, life: rand(2.2, 3.4), t: 0 });
+                         drip: 0, dripMax: rand(20, 90), sat, life: rand(2.2, 3.4), t: 0, cols });
     }
   }
   onReset(d) {
@@ -616,10 +616,10 @@ class HudScene extends Phaser.Scene {
       const s = this.splats[i]; s.t += dt; s.drip = Math.min(s.dripMax, s.drip + dt * 14);
       if (s.t >= s.life) { this.splats.splice(i, 1); continue; }
       const a = s.a * Math.min(1, 2 - 2 * s.t / s.life);
-      g.fillStyle(0x6a0808, a); g.fillRect(s.x - s.r / 2, s.y - s.r / 2, s.r, s.r * 0.8);
+      g.fillStyle(s.cols ? s.cols[0] : 0x6a0808, a); g.fillRect(s.x - s.r / 2, s.y - s.r / 2, s.r, s.r * 0.8);
       for (const [ox, oy, w] of s.sat) g.fillRect(s.x + ox - w / 2, s.y + oy - w / 2, w, w);
       g.fillRect(s.x - 2, s.y, 4, Math.round(s.drip / 4) * 4);
-      g.fillStyle(0x9a1414, a * 0.7); g.fillRect(s.x - s.r / 4, s.y - s.r / 4, s.r / 2, s.r / 3);
+      g.fillStyle(s.cols ? s.cols[1] : 0x9a1414, a * 0.7); g.fillRect(s.x - s.r / 4, s.y - s.r / 4, s.r / 2, s.r / 3);
     }
   }
   draw(time) {
