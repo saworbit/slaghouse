@@ -7,6 +7,10 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Added
 
+- **The carnage score.** Kills the room does for you pay style, with a callout: CRUSHED for a foe under a falling
+  block (40), OIL FIRE for one that skids in oil and burns to death (25), NO ESCAPE for one killed while it runs
+  scared (20), and CHAIN REACTION for each drum after the first inside 1.5 seconds (30), FIRESTORM from the fourth.
+  The values are in a new `TUNE.SCORE` group and `dev/playtest/score.js` checks them.
 - **Foes fear it.** A foe that bursts, a drum that goes up or a ceiling that comes down sends the small fry beside it
   running away from you for half a second. Bosses, fliers, elites and anything with more than 45 health stand firm.
 - **Foes skid in oil.** A walker that steps in an oil slick is stunned for half a second, once every 2.5 seconds. It

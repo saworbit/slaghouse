@@ -332,6 +332,8 @@
                           the cave-in) running from you for 0.5 s; not bosses, fliers, elites or foes over 45 health.
                           A walker in oil is stunned 0.5 s, once every 2.5 s. The ripper, the quake and the
                           cannon ball bite tiles twice as hard.
+    Carnage score ....... Style for kills the room does: crushed 40, burned after an oil skid 25, killed while
+                          scared 20, each drum after the first inside 1.5 s 30. One callout every 1.2 s.
     Headshots ........... x2 damage on humanoid heads (top quarter of the body); headshot kills pop the head
     Enemy HP ............ Grunt 45 (4 nails / 1-2 blasts / 1 grenade / 1 rocket)
                           Drone 30 (3 nails / 1 blast / 1 grenade / 1 rocket)
@@ -1140,6 +1142,11 @@ const TUNE = {
   // dies leaves an oil slick `oil` px wide for oilT seconds: it lights and burns like tar, but it doesn't slow you.
   // Each arena gets `drums` more drums, put where its floor is emptiest (extraDrums in art.js).
   PILE:    { bodies: 24, chunk: 3, oil: 24, oilT: 8, drums: 3 },
+  // The carnage score. Style points, with a callout, for kills the room did for you: a foe crushed by a falling block
+  // (crush, CRUSHED), a foe that burns to death after skidding in oil (oil, OIL FIRE), a foe killed while it runs scared
+  // (scared, NO ESCAPE), and each drum after the first that goes up within gap ms of the last (chain, CHAIN REACTION,
+  // then FIRESTORM from the fourth). One callout every callGap ms at most; the points always count.
+  SCORE:   { crush: 40, oil: 25, scared: 20, chain: 30, gap: 1500, callGap: 1200 },
   // The dread round. A foe that bursts, a drum that goes up or a ceiling that comes down sends the small fry within
   // r px running away from you for run seconds (bosses, fliers, elites and anything with more than hp health stand firm).
   // A walker that steps in an oil slick skids: stunned for slip seconds, once every slipGap. The heavy guns cut deeper:
@@ -8865,7 +8872,7 @@ class GameScene extends Phaser.Scene {
     this.nukes = [];                                                     // powerhouse round: mini-nuke shells
     this.initExpansionWeapons();                                          // expansion: weapons (cannonballs, quakes, tornadoes, caltrops...)
     this.seeds = []; this.shrooms = []; this.pspores = []; this.tethered = []; this.sharing = false; this.linkCalled = false;   // gold round
-    this.bubbles = []; this.horbs = []; this.souls = []; this.emines = []; this.killer = null; this.bubbled = false; this.empowerSeen = false;
+    this.bubbles = []; this.horbs = []; this.souls = []; this.emines = []; this.killer = null; this.drumChain = 0; this.drumT = -1e9; this.carnageCallT = 0; this.bubbled = false; this.empowerSeen = false;
     this.xfoes = { fakes: [], bundles: [], soakUntil: 0, told: {}, g: this.add.graphics().setDepth(5.5) };   // expansion foes: decoy bolts, dropped dynamite, chains and jets
     { const onPick = id => this.onPerkPick(id); BUS.on('perkpick', onPick); this.events.once('shutdown', () => BUS.off('perkpick', onPick)); }
     this.grid = this.A.grid.map(r => r.slice()); NAV = buildNav(this.grid);   // a fresh breakable copy every run
@@ -9099,7 +9106,7 @@ class GameScene extends Phaser.Scene {
       stunT: 0, flashT: 0, jumpCd: 0, leapCd: 1.5, fireCd: rand(0.8, 1.6), t: Math.random() * 10, homeX: x, homeY: y, animT: 0,
       idleT: rand(1.5, 3.5), losT: Math.random() * 0.15, sees: false, wasGround: true, airT: 0, fr: D.frame0,
       dmgAcc: 0, dmgHead: false, dmgFlushAt: 0, healAcc: 0, healFlushAt: 0, lastHs: false,
-      burnT: 0, burnTick: 0, spreadT: 0, panicT: 0, panicDir: 1, kickedT: 0, lastVx: 0, summoned: false, corrodeT: 0, tbHeld: false });
+      burnT: 0, burnTick: 0, spreadT: 0, panicT: 0, panicDir: 1, kickedT: 0, lastVx: 0, summoned: false, corrodeT: 0, tbHeld: false, oiled: false, scaredUntil: 0, slipT: 0 });
     if (D.setup) this[D.setup](e, x, y, cx, cy);                      // its own fields and parts: glows, guns, timers, segments
     if (this.lab?.stationary) {
       e.body.setAllowGravity(false); e.body.setVelocity(0, 0);
@@ -10496,6 +10503,7 @@ class GameScene extends Phaser.Scene {
       BUS.emit('callout', this.killTimes.length >= 5 ? 'MASSACRE!' : 'CARNAGE!');
     }
     this.addStyle(style + (this.combo - 1) * 15);
+    this.carnageKill(e, src);                                             // expansion: score
     if (e.burnT > 0 && ++this.ms.burnKills >= 15) this.award('pyro');
     if (src === 'crush' && ++this.ms.crushKills >= 5) this.award('bully');
     if (this.combo >= 20) this.award('chain');
@@ -21999,6 +22007,7 @@ Object.assign(GameScene.prototype, {
     const x = k.x, y = k.y; k.disableBody(true, true);
     if (TUNE.RUIN.drumFire) this.spawnFirePatch(x, y);                  // expansion: ruin (its fuel burns where it stood)
     this.dread(x, y, TUNE.DREAD.r * 1.5);
+    { const S = TUNE.SCORE, now = this.time.now; this.drumChain = now - (this.drumT ?? -1e9) < S.gap ? this.drumChain + 1 : 1; this.drumT = now; if (this.drumChain >= 2) this.carnage(S.chain, this.drumChain >= 4 ? 'FIRESTORM' : 'CHAIN REACTION'); }   // expansion: score
     for (let i = 0; i < 4; i++) this.spawnGib('g_barrel', x, y, rand(-220, 220), rand(-340, -140), 'metal');
     if (k.byFoe) { k.byFoe = false; this.explode(x, y, BARREL_FOE); return; }   // a foe set it off: a hostile blast, and no style for you
     this.explode(x, y, TUNE.BARREL);
@@ -22074,13 +22083,24 @@ Object.assign(GameScene.prototype, {
   },
   // expansion: ruin. A big blast of yours under solid ceiling brings some of it down: blocks drop a moment later
   // (dust first) and crush what they land on, you included, like any block that falls.
+  carnage(pts, call) {                                                   // expansion: score (style for what the room did)
+    if (!pts) return;
+    this.addStyle(pts); const now = this.time.now;
+    if (now >= (this.carnageCallT || 0)) { this.carnageCallT = now + TUNE.SCORE.callGap; BUS.emit('callout', call); }
+  },
+  carnageKill(e, src) {                                                  // killEnemy, after the kill's own style
+    const S = TUNE.SCORE, now = this.time.now;
+    if (src === 'crush') this.carnage(S.crush, 'CRUSHED');
+    else if ((src === 'burn' || src === 'flame') && e.oiled) this.carnage(S.oil, 'OIL FIRE');
+    else if (now < (e.scaredUntil || 0)) this.carnage(S.scared, 'NO ESCAPE');
+  },
   dread(x, y, r = TUNE.DREAD.r, t = TUNE.DREAD.run) {                   // expansion: dread (the small fry near something awful run from it)
     if (!t) return 0; let n = 0;
     for (const e of this.enemies.getChildren()) {
       if (!e.alive || e.under || e.elite || e.def.boss || e.def.miniBoss || e.def.hp > TUNE.DREAD.hp || FLIERS.has(e.kind) || e.def.speed === 0 || !(e.def.kb > 0)) continue;
       if (['bulwark', 'rammer', 'brood', 'burrower', 'turret', 'mimic'].includes(e.kind) || e.burnT > 0) continue;
       const b = e.body; if (Math.hypot(b.center.x - x, b.center.y - y) > r) continue;
-      e.panicT = Math.max(e.panicT, t); e.panicDir = b.center.x < this.player.body.center.x ? -1 : 1; n++;   // away from you, so the fright never throws it at you
+      e.panicT = Math.max(e.panicT, t); e.scaredUntil = this.time.now + t * 1000 + 1000; e.panicDir = b.center.x < this.player.body.center.x ? -1 : 1; n++;   // away from you, so the fright never throws it at you
     }
     return n;
   },
@@ -24121,7 +24141,7 @@ Object.assign(GameScene.prototype, {
         if (!e.alive || FLIERS.has(e.kind) || e.kind === 'tarspit' || e.under) continue;
         const b = e.body; if (Math.abs(b.center.x - P.x) > half + 2 || Math.abs(b.bottom - P.y) > 4) continue;
         if (e.burnT > 0 || e.def.molten) { this.igniteTar(P); break; }
-        if (P.oil) { if (TUNE.DREAD.slip && now >= (e.slipT || 0) && !e.def.boss && !e.def.miniBoss) { e.slipT = now + TUNE.DREAD.slipGap * 1000; e.stunT = Math.max(e.stunT, TUNE.DREAD.slip); } continue; }   // oil: it skids
+        if (P.oil) { if (TUNE.DREAD.slip && now >= (e.slipT || 0) && !e.def.boss && !e.def.miniBoss) { e.slipT = now + TUNE.DREAD.slipGap * 1000; e.stunT = Math.max(e.stunT, TUNE.DREAD.slip); e.oiled = true; } continue; }   // oil: it skids
         b.velocity.x *= 0.55;                                            // they wade too
       }
       if (P.gone) continue;
