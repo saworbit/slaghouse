@@ -280,6 +280,9 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Changed
 
+- **The site follows `main`.** The `Pages` workflow now publishes on every push to `main`, not only on a `vX.Y.Z`
+  tag, so <https://saworbit.github.io/slaghouse/> always has the latest merged build.
+
 - The header comment's Welder entry says its turrets outlive it and fall when the wave ends, and the play-test
   README's `campaign-bot.js` row says the bot looks from the shoulder and gives up a spot after 6 s of clear shots
   that do no harm. Both describe #239 and #240 as merged.

@@ -1,15 +1,17 @@
 name: Pages
 
 # Publishes the playable game to GitHub Pages (https://saworbit.github.io/slaghouse/).
-# - A vX.Y.Z tag publishes that release, so players only get released builds.
-# - Run it by hand (Actions, Pages, Run workflow) to publish another ref, for example main. The ref doesn't need this
-#   file in it, so an older tag can be published again.
+# - Every push to main publishes main, so the site always has the latest merged build.
+# - A vX.Y.Z tag publishes that release. The next push to main puts main back.
+# - Run it by hand (Actions, Pages, Run workflow) to publish another ref. The ref doesn't need this file in it, so an
+#   older tag can be published again. It stays up until the next push to main.
 # - A pull request that changes this file builds the site but publishes nothing.
 # The site holds what the release zip holds: the page, the four audio banks, LICENSE, README and CHANGELOG, plus an
 # index.html that sends the bare URL to slaghouse.html with its query string (so ?lab=furnace still works).
 
 on:
   push:
+    branches: [main]
     tags: ['v*']
   pull_request:
     paths: ['.github/workflows/pages.yml']

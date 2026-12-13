@@ -249,13 +249,15 @@ gh workflow run release.yml --ref main -f version=Unreleased
 ```
 
 The tag also starts the `Pages` workflow (`.github/workflows/pages.yml`), which publishes the game to
-<https://saworbit.github.io/slaghouse/>. It runs `node dev/check.mjs`, then deploys the same files as the zip plus an
+<https://saworbit.github.io/slaghouse/>. Every push to `main` starts it too, so the site always has the latest merged
+build. It runs `node dev/check.mjs`, then deploys the same files as the zip plus an
 `index.html` that sends the bare URL on to `slaghouse.html` with its query string (so `?lab=furnace` still works). A
 pull request that changes the workflow builds the site without deploying it. To publish another ref, for example
-`main` between releases or an older tag again, run it by hand and name the ref. The ref doesn't need the workflow file:
+an older tag again, run it by hand and name the ref. It stays up until the next push to `main`. The ref doesn't need
+the workflow file:
 
 ```bash
-gh workflow run pages.yml --ref main -f ref=main
+gh workflow run pages.yml --ref main -f ref=v0.1.0
 ```
 
 ## Audio
