@@ -33,8 +33,8 @@ have to build the game to play it.
 
 ### Play online
 
-Open <https://saworbit.github.io/slaghouse/> in a desktop browser. GitHub Pages publishes each release of the game
-there.
+Open <https://saworbit.github.io/slaghouse/> in a desktop browser. GitHub Pages publishes the latest build of
+`main` there after every merge.
 
 ### Requirements
 
@@ -574,6 +574,7 @@ flowchart TB
 - It shows each sampled sound that the game asks for and that `sfx_bank.js` does not have.
 
 `main` requires the three CI jobs before a merge. A `vX.Y.Z` tag starts the release workflow and the Pages workflow.
+Every push to `main` starts the Pages workflow too, so the site follows `main`.
 You can also start each workflow by hand: the release workflow as a dry run, and the Pages workflow to publish a
 different ref. See [CONTRIBUTING.md](CONTRIBUTING.md#releasing).
 
