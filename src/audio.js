@@ -154,6 +154,30 @@ const Sfx = {
   hit() { if (!this.ok('hit', 0.025)) return; if (this.smp('hit')) return;
     this.noise({ filter: 'bandpass', f0: rand(700, 1150), q: 2, dur: 0.07, vol: 0.32 });
     this.tone({ type: 'square', f0: 210, f1: 80, dur: 0.06, vol: 0.06 }); },
+  // The loud round: synth only, no samples. A wet tail under a burst, the crack and roll of a cave-in, the whoosh of
+  // fire taking a crate, flies over a still room, and a boss's plating tearing off.
+  squelch(p = 1) { if (!this.ok('sqch', 0.05)) return; const v = Math.min(1.3, p);
+    this.noise({ filter: 'bandpass', f0: 1100, f1: 240, q: 4, dur: 0.22, vol: 0.34 * v });
+    this.noise({ filter: 'bandpass', f0: 520, f1: 900, q: 6, dur: 0.07, vol: 0.26 * v, delay: 0.09 });
+    this.noise({ filter: 'bandpass', f0: 380, f1: 700, q: 6, dur: 0.06, vol: 0.2 * v, delay: 0.17 });
+    this.noise({ filter: 'lowpass', f0: 600, f1: 120, dur: 0.3, vol: 0.22 * v, delay: 0.2 }); },
+  caveIn() { if (!this.ok('cave', 0.5)) return;
+    this.noise({ filter: 'highpass', f0: 2200, dur: 0.06, vol: 0.5 });
+    this.tone({ type: 'square', f0: 320, f1: 70, dur: 0.09, vol: 0.2 });
+    this.noise({ filter: 'lowpass', f0: 420, f1: 60, dur: 1.3, vol: 0.6, delay: 0.12, dest: this.crunch });
+    this.tone({ type: 'sine', f0: 62, f1: 24, dur: 1.1, vol: 0.5, delay: 0.12 });
+    this.noise({ filter: 'bandpass', f0: 900, f1: 300, q: 2, dur: 0.5, vol: 0.18, delay: 0.3 }); },
+  fireRoar() { if (!this.ok('froar', 0.35)) return;
+    this.noise({ filter: 'bandpass', f0: 260, f1: 1100, q: 1.2, dur: 0.6, vol: 0.34, attack: 0.08 });
+    this.noise({ filter: 'lowpass', f0: 500, f1: 140, dur: 0.8, vol: 0.2, delay: 0.3 });
+    this.noise({ filter: 'highpass', f0: 3200, dur: 0.05, vol: 0.12, delay: 0.25 }); },
+  flies() { if (!this.ok('flies', 0.9)) return;
+    this.tone({ type: 'sawtooth', f0: 205, f1: 190, dur: 0.7, vol: 0.022, attack: 0.15, detune: 30 });
+    this.tone({ type: 'sawtooth', f0: 231, f1: 244, dur: 0.6, vol: 0.016, attack: 0.2, delay: 0.1 }); },
+  tear() { if (!this.ok('tear', 0.12)) return;
+    this.noise({ filter: 'bandpass', f0: 1800, f1: 500, q: 5, dur: 0.28, vol: 0.34 });
+    this.tone({ type: 'sawtooth', f0: 150, f1: 60, dur: 0.3, vol: 0.14 });
+    this.noise({ filter: 'highpass', f0: 4000, dur: 0.04, vol: 0.2, delay: 0.2 }); },
   gib(p = 1) { if (!this.ok('gib', 0.03)) return; if (this.smp('gib', Math.min(1.3, p))) return;
     const v = Math.min(1.3, p);
     this.noise({ filter: 'lowpass', f0: 1500, f1: 160, dur: 0.42, vol: 0.62 * v, dest: this.crunch });

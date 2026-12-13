@@ -1726,7 +1726,7 @@ class GameScene extends Phaser.Scene {
       if (D.burstSparks) { this.fxSparks(cx, cy, 16, 0, Math.PI * 2, [80, 260]); this.fxSmoke(cx, cy, 6); }
       if (D.burstFire) { this.fxFire(cx, cy, 16); this.spawnLight(cx, cy, 'glow', 0xff7a1a, 2, 4, 0.9, 0.4); }
       this.paintSplatAround(cx, b.bottom - 2, rag ? 4 : 10 + 6 * power);
-      if (rag) { Sfx.squish(); Sfx.land(0.5); } else Sfx.gib(power);
+      if (rag) { Sfx.squish(); Sfx.land(0.5); } else { Sfx.gib(power); if (OPTS.gore) Sfx.squelch(power); }
     }
     this.shake(...(D.killShake || [120, 0.005 * power]));
     this.hitStop(D.killStop || 45);
@@ -1853,6 +1853,7 @@ class GameScene extends Phaser.Scene {
       else this.damageEnemy(o, 999, 0, -1, 'crush');
     });
     this.xbSpent(e); this.dropOrbs(cx, cy, 4);
+    this.goreBossFall(cx, cy, bit === 4);                                // expansion: loud (plating in stages and a wreck that burns on; cosmetic)
     if ((this.ms.xboss = (this.ms.xboss | 0) | bit) === 31) this.award('management');   // all five in one run
     if (this.mode.smelterCard && this.mode.waves && this.wave >= this.mode.waves - 1 && this.enemiesLeft <= 1) this.time.delayedCall(700, () => BUS.emit('wavecard', 'VICTORY', e.def.title[0] + ' FALLS'));
   }

@@ -7,6 +7,13 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Added
 
+- **Bosses come apart.** The Crucible, the Grinder, the Queen, the Overseer and the Circuit shed plating (flesh, for
+  the Queen) in six stages as they fall, and leave a wreck that burns and smokes until you leave the arena.
+  Cosmetic, and off with GORE at LESS.
+- **Louder carnage.** A burst has a wet tail. A cave-in cracks and rolls. Fire whooshes as it takes a crate. Flies
+  buzz over a still room. A boss's plating tears. All synth, so the sound banks are unchanged.
+- **A frame time readout.** Add `?fps=1` to the URL and the HUD shows the mean and worst frame of the last half
+  second, in milliseconds, and frames a second.
 - **The aftermath.** When the last foe is down the room goes still. For 8 seconds smoke threads up from where the
   blasts landed and steam comes off the fresh pools. For as long as it stays still, flies gather over the meat and
   the bodies and a thin haze drifts through. The next wave clears it. Cosmetic, and off with GORE at LESS.

@@ -12,6 +12,9 @@ class HudScene extends Phaser.Scene {
     this.flashG = this.add.graphics().setDepth(1);
     this.g = this.add.graphics().setDepth(2);
     new PixelLabel(this, 26, 20, 'hud_hplbl', { text: 'HEALTH', align: 'left', scale: 2, color: '#8f9bab', shadow }).setDepth(3);
+    // ?fps=1: frame time over the last half second (mean and worst, in ms) and frames a second, under the weapon list
+    this.fpsOn = new URLSearchParams(location.search).get('fps') === '1'; this.fpsN = 0; this.fpsSum = 0; this.fpsMax = 0;
+    if (this.fpsOn) this.lblFps = new PixelLabel(this, 26, 208, 'hud_fps', { maxChars: 30, text: 'FRAME -- MS', align: 'left', scale: 2, color: '#7fe0a0', shadow }).setDepth(3);
     this.lblHp = new PixelLabel(this, 304, 16, 'hud_hp', { maxChars: 3, text: '100', align: 'right', scale: 3, color: '#ffffff', shadow }).setDepth(3);
     // arsenal round: a ribbon of 9 slots (the gun in hand and 4 either side) that slides as you swap
     this.ribPos = 0; this.ribPop = 0; this.lockedIds = [];
@@ -478,6 +481,10 @@ class HudScene extends Phaser.Scene {
   }
   update(time, delta) {
     const dt = Math.min(delta, 50) / 1000; this.hudFrame++;
+    if (this.fpsOn) {
+      this.fpsN++; this.fpsSum += delta; this.fpsMax = Math.max(this.fpsMax, delta);
+      if (this.fpsSum >= 500) { const ms = this.fpsSum / this.fpsN; this.lblFps.setText('FRAME ' + Math.round(ms) + ' MS  WORST ' + Math.round(this.fpsMax) + '  ' + Math.round(1000 / ms) + ' FPS'); this.fpsN = 0; this.fpsSum = 0; this.fpsMax = 0; }
+    }
     const gsr = this.scene.get('Game');
     if (gsr && gsr.sys.isActive()) {                                     // sentry status + rampage timer, read from the game
       const st = gsr.sentry ? 'T SENTRY ' + Math.ceil(gsr.sentry.t) + 'S' : gsr.time.now >= gsr.sentryReadyAt ? 'T SENTRY READY' : 'T SENTRY ' + Math.ceil((gsr.sentryReadyAt - gsr.time.now) / 1000);

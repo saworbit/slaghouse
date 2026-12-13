@@ -83,7 +83,7 @@ Object.assign(GameScene.prototype, {
       const cx = tx * TS + 8, cy = y * TS + 8;
       this.fx.emit(cx + rand(-6, 6), cy - 6, { n: 2, angle: -Math.PI / 2, spread: 0.6, speed: [20, 70], life: [0.25, 0.55], size: [4, 1], cols: [0xffffff, 0xffe46a, 0xff8a1f, 0xc03010], add: true, g: -60 });
       if (!this.damageTile(tx, y, R.crate)) continue;
-      this.spawnFirePatch(cx, cy);
+      this.spawnFirePatch(cx, cy); Sfx.fireRoar();
       if (y === ty) P.t = Math.min(P.t, 0.3);
     }
   },
@@ -103,7 +103,7 @@ Object.assign(GameScene.prototype, {
       drops.push(X); this.fxDust(X, top + 2, 6);
     }
     if (!drops.length) return;
-    Sfx.creak(); if (drops.length >= 2) BUS.emit('callout', 'CAVE-IN!');
+    Sfx.creak(); Sfx.caveIn(); if (drops.length >= 2) BUS.emit('callout', 'CAVE-IN!');
     this.time.delayedCall(R.caveDelay, () => {
       for (const X of drops) {
         if (this.solidAt(X, top + 8)) continue;
@@ -3473,6 +3473,7 @@ Object.assign(GameScene.prototype, {
     this.goreBits = []; this.goreBitI = 0;
     for (let i = 0; i < 70; i++) { const g = this.add.image(-99, -99, 'g_chunk').setVisible(false).setDepth(5.9); g.on = false; this.goreBits.push(g); }   // scraps: sprites with their own little physics, no bodies
     this.gorePools = []; this.goreDrips = []; this.goreLeaks = []; this.goreSmokes = []; this.goreEmbers = []; this.goreTrailT = 0;
+    this.goreWrecks = []; this.goreWreckT = 0;                           // boss wrecks: they burn until the arena goes
     this.goreScars = []; this.goreLullT = 0; this.goreQuiet = 0;         // the aftermath: where blasts landed, and how long the room has been still
     this.goreT = 0; this.goreWet = 0; this.goreWetCol = '154,20,20'; this.goreStepX = 0; this.goreCam = 0; this.goreBleedT = 0; this.goreHp = null; this.goreDead = false; this.goreLast = null;
     this.goreOil = [0x16130f, 0x221c14, 0x0c0b0a, 0x2e2418]; this.goreChar = [0x1a0f0a, 0x2a140a, 0x100a08];
@@ -3482,6 +3483,27 @@ Object.assign(GameScene.prototype, {
       arc: 'cook', shock: 'cook', tether: 'cook', microwave: 'cook', cryo: 'ice', shatter: 'ice', acid: 'melt', gas: 'melt',
     };
     this.goreDry = new Set(['flame', 'burn', 'cryo', 'arc', 'microwave', 'heatray', 'acid', 'gas', 'net', 'stasis']);   // hits that draw no blood
+  },
+  // A boss's fall, on top of xbDeath's blasts. Six stages over two seconds: each tears a sheet of plating (or of
+  // flesh, for the Queen) off the place it stood, heavier each time, with a tearing sound. The last leaves a wreck on
+  // the floor below that burns and smokes until the arena goes. Cosmetic: its own random numbers, nothing it can hurt.
+  goreBossFall(cx, cy, flesh) {
+    if (!OPTS.gore || !this.gorePools) return;
+    const cols = flesh ? BLOOD_NUM : [0x5a626c, 0x8a929c, 0x3a4048, 0xc86a20];
+    for (let i = 0; i < 6; i++) this.time.delayedCall(180 + i * 330, () => {
+      if (!this.gorePools) return;
+      const x = cx + crand(-22, 22), y = cy + crand(-18, 14), k = 1 + i * 0.25;
+      this.cfx.emit(x, y, { n: Math.round(7 * k), speed: [90, 300 * k], angle: -Math.PI / 2, spread: 2.4, life: [0.7, 1.5], size: [7, 3], cols, g: 620, drag: 0.4, mode: flesh ? 2 : 0, cosmetic: true });
+      this.cfx.emit(x, y, { n: Math.round(5 * k), speed: [40, 160], life: [0.25, 0.6], size: [3, 1], cols: flesh ? [0xff5a4a, 0xc41818] : [0xfff0a0, 0xffb040], add: !flesh, drag: 1.5, cosmetic: true });
+      this.cfx.emit(x, y, { n: 3, angle: -Math.PI / 2, spread: 0.8, speed: [10, 40], life: [1, 2], size: [6, 14], cols: [0x4a4642, 0x34312f], alpha: [0.4, 0], g: -26, cosmetic: true });
+      if (flesh) { this.goreStain(x, y + 20, 5); Sfx.squelch(1.2); } else Sfx.tear();
+      if (i === 5) {
+        let fy = cy; for (let d = 0; d < 240 && !this.solidAt(cx, fy + 2); d += 2) fy += 2;
+        if (this.goreWrecks.length >= 3) this.goreWrecks.shift();
+        this.goreWrecks.push({ x: cx, y: fy, flesh });
+        for (let j = 0; j < 8; j++) this.goreBit(flesh ? cpick(['g_flesh1', 'g_flesh2', 'g_chunk', 'g_bone']) : cpick(['g_shard', 'g_beam', 'g_bar']), cx + crand(-20, 20), fy - 6, crand(-120, 120), crand(-220, -60), flesh ? 0 : 1);
+      }
+    });
   },
   goreSeen(x, y) { if (!this.gorePools || !OPTS.gore) return false; const v = this.cameras.main.worldView; return x > v.x - 60 && x < v.right + 60 && y > v.y - 60 && y < v.bottom + 60; },
   gorePaintDrop(x, y, col, wall) {                                       // paintDrop, from the cosmetic generator
@@ -3748,6 +3770,16 @@ Object.assign(GameScene.prototype, {
       if (fxRandom() < dt * 9) this.cfx.emit(E.x, E.y, { n: 1, angle: -Math.PI / 2, spread: 0.8, speed: [6, 30], life: [0.3, 0.8], size: [1, 1], cols: [0xffe080, 0xff8a20, 0xa02008], add: true, g: -20, drag: 1, cosmetic: true });
       if (fxRandom() < dt * 5) this.cfx.emit(E.x, E.y - 1, { n: 1, angle: -Math.PI / 2, spread: 0.4, speed: [8, 24], life: [0.6, 1.3], size: [2, 4], cols: [0x4a4642, 0x34312f], alpha: [0.35, 0], g: -30, drag: 1.2, cosmetic: true });
     }
+    if ((this.goreWreckT -= dt) <= 0) {                                  // a boss's wreck burns on
+      this.goreWreckT = 0.12;
+      for (const K of this.goreWrecks) {
+        if (!this.goreSeen(K.x, K.y)) continue;
+        const x = K.x + crand(-22, 22);
+        if (!K.flesh) this.cfx.emit(x, K.y - 2, { n: 1, angle: -Math.PI / 2, spread: 0.5, speed: [20, 70], life: [0.3, 0.7], size: [6, 1], cols: [0xfff0a0, 0xffb040, 0xff6a10], add: true, g: -60, cosmetic: true });
+        if (fxRandom() < 0.5) this.cfx.emit(x, K.y - 8, { n: 1, angle: -Math.PI / 2, spread: 0.4, speed: [14, 40], life: [1.4, 2.6], size: [5, 14], cols: K.flesh ? [0xd8c8c8, 0xa89898] : [0x4a4642, 0x24211f], alpha: [0.4, 0], g: -24, cosmetic: true });
+        if (fxRandom() < 0.04) Sfx.fireRoar();
+      }
+    }
     // The aftermath. Once the last foe is down the room goes still: for the first 8 seconds smoke threads up from where
     // the blasts landed and steam comes off the fresh pools, and for as long as it stays still flies gather over the
     // meat and the bodies, and a thin haze drifts through. The next wave clears the air.
@@ -3764,7 +3796,7 @@ Object.assign(GameScene.prototype, {
         if (q > 2) {                                                     // flies: specks that jitter over what's lying about
           let n = 0;
           for (const g of this.gibList) { if (n >= 16) break; if (!g.active || g.shell || g.metal || g.dry || !g.body.blocked.down || fxRandom() > 0.12 || !this.goreSeen(g.x, g.y)) continue; n++; this.cfx.emit(g.x, g.y - 5, { n: 2, speed: [18, 60], life: [0.6, 1.4], size: [2, 1], cols: [0x9a9080, 0x4a4438], randCol: true, drag: 0.6, g: -8, jitter: 5, cosmetic: true }); }
-          for (const rd of this.ragdolls) { if (n >= 22) break; if (!rd.asleep || rd.fade || rd.char >= 0.8 || fxRandom() > 0.5) continue; const p = rd.pts[2]; if (!this.goreSeen(p.x, p.y)) continue; n++; this.cfx.emit(p.x, p.y - 6, { n: 2, speed: [18, 60], life: [0.6, 1.4], size: [2, 1], cols: [0x9a9080, 0x4a4438], randCol: true, drag: 0.6, g: -8, jitter: 7, cosmetic: true }); }
+          for (const rd of this.ragdolls) { if (n >= 22) break; if (!rd.asleep || rd.fade || rd.char >= 0.8 || fxRandom() > 0.5) continue; const p = rd.pts[2]; if (!this.goreSeen(p.x, p.y)) continue; n++; Sfx.flies(); this.cfx.emit(p.x, p.y - 6, { n: 2, speed: [18, 60], life: [0.6, 1.4], size: [2, 1], cols: [0x9a9080, 0x4a4438], randCol: true, drag: 0.6, g: -8, jitter: 7, cosmetic: true }); }
         }
         if (fxRandom() < 0.6) this.cfx.emit(v.x + crand(0, v.width), v.y + crand(v.height * 0.3, v.height), { n: 1, angle: crand(-0.2, 0.2), spread: 0.3, speed: [6, 18], life: [2.5, 4.5], size: [10, 22], cols: [0x6a6660, 0x4a4844], alpha: [0.16, 0], g: -4, cosmetic: true });   // haze
       }

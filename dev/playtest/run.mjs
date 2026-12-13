@@ -888,7 +888,7 @@ try {
     const page = await open(ctx, ['pol']);
     return (await page.evaluate(() => PL.check())).fails;
   });
-  await check('the gore layer shows a hit, a kill, a headshot, the trail off a hurt foe, a shot and a burst corpse, a blast, a broken tile, a chipped wall, a kill-cam, a hurt player, wet boots, your death, each weapon kill of its own, the GORE option and the aftermath, and draws no seeded random number', async ctx => {
+  await check('the gore layer shows a hit, a kill, a headshot, the trail off a hurt foe, a shot and a burst corpse, a blast, a broken tile, a chipped wall, a kill-cam, a hurt player, wet boots, your death, each weapon kill of its own, the GORE option, the aftermath and the fall of a boss, and draws no seeded random number', async ctx => {
     const page = await open(ctx, ['gore']);
     return (await page.evaluate(() => GO.check())).fails;
   });

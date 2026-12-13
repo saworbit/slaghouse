@@ -14,6 +14,7 @@
 //     shards or sludge with no blood
 //   - OPTIONS, GORE: LESS adds nothing, MORE adds 1.7 times the blood and more scraps
 //   - a still room after a fight (goreUpdate): flies, smoke off the blast, steam off the pool and haze; none with a foe in
+//   - a boss's fall (goreBossFall): plating in the air, a wreck at the end that burns, none at GORE LESS
 //   - losing health (goreUpdate): blood off the player
 //   - standing in a fresh pool (goreUpdate): wet boots
 //   - the player's death (goreUpdate): blood and scraps
@@ -159,6 +160,20 @@ e = foe('enforcer');                                               // a headshot
         const live = foe(); clear(); T.run(1500);
         want(bit(0x9a9080) + bit(0x8a847c) + bit(0x6a6660) === 0 && g.goreQuiet === 0, 'a foe in the room: want no flies, smoke or haze');
         live.alive = false; live.disableBody(true, true); T.run(300); clear();
+      }
+
+      {                                                                  // a boss's fall: plating in stages, then a wreck that burns on
+        const pb = g.player.body, x = pb.center.x + 40, y = pb.center.y - 20, m0 = Math.random; let md = 0;
+        Math.random = () => { md++; return m0(); };
+        clear(); g.goreWrecks.length = 0; g.goreBossFall(x, y, false); T.run(700);
+        const early = g.goreWrecks.length, plate = bit(0x5a626c) + bit(0x8a929c) + bit(0x3a4048) + bit(0xc86a20);
+        T.run(1600); const wrecks = g.goreWrecks.length; clear(); T.run(600); const flame = bit(0xfff0a0) + bit(0xffb040) + bit(0xff6a10);
+        Math.random = m0;
+        want(plate >= 5 && early === 0 && wrecks === 1 && flame >= 1, `a boss's fall: want plating in the air (${plate}), no wreck at first (${early}), one at the end (${wrecks}) and it burning (${flame})`);
+        OPTS.gore = 0; g.goreBossFall(x, y, false); T.run(2400); OPTS.gore = 1;
+        want(g.goreWrecks.length === 1, `a boss's fall at GORE LESS: want no new wreck, got ${g.goreWrecks.length - 1}`);
+        g.goreWrecks.length = 0; clear();
+        notes.push('boss fall: ' + md + ' Math.random draws while it ran (the still room draws its own; see the count below for the layer alone)');
       }
 
       const r0 = Math.random; let draws = 0;
