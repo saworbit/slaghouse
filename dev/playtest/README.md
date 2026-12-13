@@ -79,6 +79,15 @@ The default run's eight Normal seeds pass when at least seven win, and CI runs t
 job with the same rule, since any change that moves the random stream can tip one thin run over. A lost or stalled seed prints as `LOST` with its details; an error in the
 page or the harness still fails. Run this command to repeat it.
 
+Before a change to play or to the bot merges, also run Brutal seeds 1 to 40 (`--campaign --brutal --seeds=1,2,...,40
+--min-wins=1`, split over a few processes) and read each `LOST` block: the survivor, the `killer` in the controller
+line and the wave. One lost seed is not proof of a fault. Measured on 13 December 2026, `main` with one extra
+`Math.random()` draw per arena, which changes nothing in play, lost one of 42 Brutal campaigns: THE FOREMAN's nail
+spray lands five hits of 11 inside 150 ms in the first seconds of wave 8. Six tunings of one play change each lost
+one seed, a different one each time, mostly the same way. So look at what killed the bot. A loss to something the
+change added is a fault. A loss to a boss burst the change did not touch is the order of the random numbers. If you
+can choose, keep a tuning whose lost seed is not one of the eight CI seeds.
+
 ```bash
 node dev/playtest/run.mjs --campaign --brutal --seeds=91,137,7,11,21,4,6,14 --min-wins=7
 ```

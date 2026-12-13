@@ -67,7 +67,7 @@ Open <https://saworbit.github.io/slaghouse/> in a desktop browser. GitHub Pages 
 The title menu also has **OVERTIME**, **DAILY**, **BOSS RUSH**, **CODEX**, **ARMORY**, **MEDALS** and **OPTIONS**.
 OPTIONS has five mutators: Glass Cannon, Swarm, Moon Boots, Lights Out and Vampire. It also shows the full list of
 controls. **GORE** there sets how much extra blood and rubble a fight throws: LESS, NORMAL or MORE. It changes
-nothing in play. The mouse wheel turns the CODEX pages and moves through the other lists. To go back, select **< BACK**,
+nothing in play. LESS also turns off the flies and smoke of a still room and the burning wrecks bosses leave. The mouse wheel turns the CODEX pages and moves through the other lists. To go back, select **< BACK**,
 click the right mouse button or push **Esc**.
 
 > [!NOTE]
@@ -277,9 +277,20 @@ star gives +5% damage with that gun. Three stars make the gun gold. The weapon w
   back on.
 - Blasts break crates, girders and gratings, and set off drums and gas cans a little beyond their own edge. A body
   that bursts throws chunks, and one of its chunks that flies fast enough hurts a foe it hits.
+- Fire spreads. A burning patch eats the crate beside it and leaves fire where the crate stood. A drum leaves its
+  fuel burning where it went off. Patches that overlap burn you as one.
+- A big blast of yours under a solid ceiling brings one to three blocks down a moment later. They crush what they
+  land on.
+- A machine that dies leaves an oil slick for 8 seconds. Fire lights it. It does not slow you, but a foe that steps
+  in it skids and is stunned for half a second.
+- A foe that bursts, a drum that goes up or a cave-in frightens the small foes beside it. They run from you for half
+  a second. Bosses, fliers, elites and the bigger foes stand firm.
+- Corpses and chunks stay where they fall. A room keeps 24 corpses before the oldest fades.
 - Some tiles are the only way up to a solid deck. These tiles are
   reinforced (bolted, with a hazard edge), and they do not break.
 - Fast kills chain into DOUBLE KILL, TRIPLE and up to MASSACRE.
+- Kills the room does for you pay style: CRUSHED under a falling block, OIL FIRE for a foe that skids in oil and
+  burns, NO ESCAPE for a foe killed while it runs scared, and CHAIN REACTION for drums that go up one after another.
 - Foes fight as squads. They aim where you are going, so change direction to make them miss. Grunts climb to your
   deck, and gunmen cover each other. Short calls over their heads, for example FLANKING! or COVER ME!, show what
   they do. On Normal and Brutal they shoot drums near you. When a drum starts to burn, move away. Humanoids do the
