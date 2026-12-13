@@ -151,6 +151,11 @@ const TUNE = {
   // dies leaves an oil slick `oil` px wide for oilT seconds: it lights and burns like tar, but it doesn't slow you.
   // Each arena gets `drums` more drums, put where its floor is emptiest (extraDrums in art.js).
   PILE:    { bodies: 24, chunk: 3, oil: 24, oilT: 8, drums: 3 },
+  // The carnage score. Style points, with a callout, for kills the room did for you: a foe crushed by a falling block
+  // (crush, CRUSHED), a foe that burns to death after skidding in oil (oil, OIL FIRE), a foe killed while it runs scared
+  // (scared, NO ESCAPE), and each drum after the first that goes up within gap ms of the last (chain, CHAIN REACTION,
+  // then FIRESTORM from the fourth). One callout every callGap ms at most; the points always count.
+  SCORE:   { crush: 40, oil: 25, scared: 20, chain: 30, gap: 1500, callGap: 1200 },
   // The dread round. A foe that bursts, a drum that goes up or a ceiling that comes down sends the small fry within
   // r px running away from you for run seconds (bosses, fliers, elites and anything with more than hp health stand firm).
   // A walker that steps in an oil slick skids: stunned for slip seconds, once every slipGap. The heavy guns cut deeper:

@@ -119,7 +119,7 @@ class GameScene extends Phaser.Scene {
     this.nukes = [];                                                     // powerhouse round: mini-nuke shells
     this.initExpansionWeapons();                                          // expansion: weapons (cannonballs, quakes, tornadoes, caltrops...)
     this.seeds = []; this.shrooms = []; this.pspores = []; this.tethered = []; this.sharing = false; this.linkCalled = false;   // gold round
-    this.bubbles = []; this.horbs = []; this.souls = []; this.emines = []; this.killer = null; this.bubbled = false; this.empowerSeen = false;
+    this.bubbles = []; this.horbs = []; this.souls = []; this.emines = []; this.killer = null; this.drumChain = 0; this.drumT = -1e9; this.carnageCallT = 0; this.bubbled = false; this.empowerSeen = false;
     this.xfoes = { fakes: [], bundles: [], soakUntil: 0, told: {}, g: this.add.graphics().setDepth(5.5) };   // expansion foes: decoy bolts, dropped dynamite, chains and jets
     { const onPick = id => this.onPerkPick(id); BUS.on('perkpick', onPick); this.events.once('shutdown', () => BUS.off('perkpick', onPick)); }
     this.grid = this.A.grid.map(r => r.slice()); NAV = buildNav(this.grid);   // a fresh breakable copy every run
@@ -353,7 +353,7 @@ class GameScene extends Phaser.Scene {
       stunT: 0, flashT: 0, jumpCd: 0, leapCd: 1.5, fireCd: rand(0.8, 1.6), t: Math.random() * 10, homeX: x, homeY: y, animT: 0,
       idleT: rand(1.5, 3.5), losT: Math.random() * 0.15, sees: false, wasGround: true, airT: 0, fr: D.frame0,
       dmgAcc: 0, dmgHead: false, dmgFlushAt: 0, healAcc: 0, healFlushAt: 0, lastHs: false,
-      burnT: 0, burnTick: 0, spreadT: 0, panicT: 0, panicDir: 1, kickedT: 0, lastVx: 0, summoned: false, corrodeT: 0, tbHeld: false });
+      burnT: 0, burnTick: 0, spreadT: 0, panicT: 0, panicDir: 1, kickedT: 0, lastVx: 0, summoned: false, corrodeT: 0, tbHeld: false, oiled: false, scaredUntil: 0, slipT: 0 });
     if (D.setup) this[D.setup](e, x, y, cx, cy);                      // its own fields and parts: glows, guns, timers, segments
     if (this.lab?.stationary) {
       e.body.setAllowGravity(false); e.body.setVelocity(0, 0);
@@ -1750,6 +1750,7 @@ class GameScene extends Phaser.Scene {
       BUS.emit('callout', this.killTimes.length >= 5 ? 'MASSACRE!' : 'CARNAGE!');
     }
     this.addStyle(style + (this.combo - 1) * 15);
+    this.carnageKill(e, src);                                             // expansion: score
     if (e.burnT > 0 && ++this.ms.burnKills >= 15) this.award('pyro');
     if (src === 'crush' && ++this.ms.crushKills >= 5) this.award('bully');
     if (this.combo >= 20) this.award('chain');
