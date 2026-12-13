@@ -316,6 +316,9 @@ Select **LAB** on the title screen to practice with all of the weapons.
 A URL such as `slaghouse.html?lab=furnace` opens the room picker with that room selected. If the URL has an unknown
 room name, the Lab opens the Firing Range and tells you this.
 
+Add `?fps=1` to any URL to show a frame time readout on the left of the HUD: the mean and the worst frame over the
+last half second, in milliseconds, and frames a second. A steady 60 is 17 ms.
+
 To set up a room:
 
 1. Select a starting weapon.

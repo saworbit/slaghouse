@@ -856,7 +856,8 @@
                           What kills a foe shows: shot fans out the back, blades open it, a rail or stake jets to
                           the wall behind, a boot or crusher spreads it on the floor, a blast paints the room; fire
                           chars, current cooks, cold shatters and acid melts, with no blood. A still room
-                          after a fight smokes and steams for 8 s, and flies gather on what's left.
+                          after a fight smokes and steams for 8 s, and flies gather on what's left. The five
+                          arena bosses shed plating in six stages and leave a wreck that burns on.
     Mutators ............ OPTIONS > MUTATOR (one at a time, remembered, shown on the title): GLASS CANNON (you deal and
                           take double), SWARM (each wave half again as big, foes a third weaker), MOON BOOTS (low
                           gravity every wave), LIGHTS OUT (every wave in the dark), VAMPIRE (every kill heals 4, no
@@ -2215,6 +2216,30 @@ const Sfx = {
   hit() { if (!this.ok('hit', 0.025)) return; if (this.smp('hit')) return;
     this.noise({ filter: 'bandpass', f0: rand(700, 1150), q: 2, dur: 0.07, vol: 0.32 });
     this.tone({ type: 'square', f0: 210, f1: 80, dur: 0.06, vol: 0.06 }); },
+  // The loud round: synth only, no samples. A wet tail under a burst, the crack and roll of a cave-in, the whoosh of
+  // fire taking a crate, flies over a still room, and a boss's plating tearing off.
+  squelch(p = 1) { if (!this.ok('sqch', 0.05)) return; const v = Math.min(1.3, p);
+    this.noise({ filter: 'bandpass', f0: 1100, f1: 240, q: 4, dur: 0.22, vol: 0.34 * v });
+    this.noise({ filter: 'bandpass', f0: 520, f1: 900, q: 6, dur: 0.07, vol: 0.26 * v, delay: 0.09 });
+    this.noise({ filter: 'bandpass', f0: 380, f1: 700, q: 6, dur: 0.06, vol: 0.2 * v, delay: 0.17 });
+    this.noise({ filter: 'lowpass', f0: 600, f1: 120, dur: 0.3, vol: 0.22 * v, delay: 0.2 }); },
+  caveIn() { if (!this.ok('cave', 0.5)) return;
+    this.noise({ filter: 'highpass', f0: 2200, dur: 0.06, vol: 0.5 });
+    this.tone({ type: 'square', f0: 320, f1: 70, dur: 0.09, vol: 0.2 });
+    this.noise({ filter: 'lowpass', f0: 420, f1: 60, dur: 1.3, vol: 0.6, delay: 0.12, dest: this.crunch });
+    this.tone({ type: 'sine', f0: 62, f1: 24, dur: 1.1, vol: 0.5, delay: 0.12 });
+    this.noise({ filter: 'bandpass', f0: 900, f1: 300, q: 2, dur: 0.5, vol: 0.18, delay: 0.3 }); },
+  fireRoar() { if (!this.ok('froar', 0.35)) return;
+    this.noise({ filter: 'bandpass', f0: 260, f1: 1100, q: 1.2, dur: 0.6, vol: 0.34, attack: 0.08 });
+    this.noise({ filter: 'lowpass', f0: 500, f1: 140, dur: 0.8, vol: 0.2, delay: 0.3 });
+    this.noise({ filter: 'highpass', f0: 3200, dur: 0.05, vol: 0.12, delay: 0.25 }); },
+  flies() { if (!this.ok('flies', 0.9)) return;
+    this.tone({ type: 'sawtooth', f0: 205, f1: 190, dur: 0.7, vol: 0.022, attack: 0.15, detune: 30 });
+    this.tone({ type: 'sawtooth', f0: 231, f1: 244, dur: 0.6, vol: 0.016, attack: 0.2, delay: 0.1 }); },
+  tear() { if (!this.ok('tear', 0.12)) return;
+    this.noise({ filter: 'bandpass', f0: 1800, f1: 500, q: 5, dur: 0.28, vol: 0.34 });
+    this.tone({ type: 'sawtooth', f0: 150, f1: 60, dur: 0.3, vol: 0.14 });
+    this.noise({ filter: 'highpass', f0: 4000, dur: 0.04, vol: 0.2, delay: 0.2 }); },
   gib(p = 1) { if (!this.ok('gib', 0.03)) return; if (this.smp('gib', Math.min(1.3, p))) return;
     const v = Math.min(1.3, p);
     this.noise({ filter: 'lowpass', f0: 1500, f1: 160, dur: 0.42, vol: 0.62 * v, dest: this.crunch });
@@ -10438,7 +10463,7 @@ class GameScene extends Phaser.Scene {
       if (D.burstSparks) { this.fxSparks(cx, cy, 16, 0, Math.PI * 2, [80, 260]); this.fxSmoke(cx, cy, 6); }
       if (D.burstFire) { this.fxFire(cx, cy, 16); this.spawnLight(cx, cy, 'glow', 0xff7a1a, 2, 4, 0.9, 0.4); }
       this.paintSplatAround(cx, b.bottom - 2, rag ? 4 : 10 + 6 * power);
-      if (rag) { Sfx.squish(); Sfx.land(0.5); } else Sfx.gib(power);
+      if (rag) { Sfx.squish(); Sfx.land(0.5); } else { Sfx.gib(power); if (OPTS.gore) Sfx.squelch(power); }
     }
     this.shake(...(D.killShake || [120, 0.005 * power]));
     this.hitStop(D.killStop || 45);
@@ -10565,6 +10590,7 @@ class GameScene extends Phaser.Scene {
       else this.damageEnemy(o, 999, 0, -1, 'crush');
     });
     this.xbSpent(e); this.dropOrbs(cx, cy, 4);
+    this.goreBossFall(cx, cy, bit === 4);                                // expansion: loud (plating in stages and a wreck that burns on; cosmetic)
     if ((this.ms.xboss = (this.ms.xboss | 0) | bit) === 31) this.award('management');   // all five in one run
     if (this.mode.smelterCard && this.mode.waves && this.wave >= this.mode.waves - 1 && this.enemiesLeft <= 1) this.time.delayedCall(700, () => BUS.emit('wavecard', 'VICTORY', e.def.title[0] + ' FALLS'));
   }
@@ -22031,7 +22057,7 @@ Object.assign(GameScene.prototype, {
       const cx = tx * TS + 8, cy = y * TS + 8;
       this.fx.emit(cx + rand(-6, 6), cy - 6, { n: 2, angle: -Math.PI / 2, spread: 0.6, speed: [20, 70], life: [0.25, 0.55], size: [4, 1], cols: [0xffffff, 0xffe46a, 0xff8a1f, 0xc03010], add: true, g: -60 });
       if (!this.damageTile(tx, y, R.crate)) continue;
-      this.spawnFirePatch(cx, cy);
+      this.spawnFirePatch(cx, cy); Sfx.fireRoar();
       if (y === ty) P.t = Math.min(P.t, 0.3);
     }
   },
@@ -22051,7 +22077,7 @@ Object.assign(GameScene.prototype, {
       drops.push(X); this.fxDust(X, top + 2, 6);
     }
     if (!drops.length) return;
-    Sfx.creak(); if (drops.length >= 2) BUS.emit('callout', 'CAVE-IN!');
+    Sfx.creak(); Sfx.caveIn(); if (drops.length >= 2) BUS.emit('callout', 'CAVE-IN!');
     this.time.delayedCall(R.caveDelay, () => {
       for (const X of drops) {
         if (this.solidAt(X, top + 8)) continue;
@@ -25421,6 +25447,7 @@ Object.assign(GameScene.prototype, {
     this.goreBits = []; this.goreBitI = 0;
     for (let i = 0; i < 70; i++) { const g = this.add.image(-99, -99, 'g_chunk').setVisible(false).setDepth(5.9); g.on = false; this.goreBits.push(g); }   // scraps: sprites with their own little physics, no bodies
     this.gorePools = []; this.goreDrips = []; this.goreLeaks = []; this.goreSmokes = []; this.goreEmbers = []; this.goreTrailT = 0;
+    this.goreWrecks = []; this.goreWreckT = 0;                           // boss wrecks: they burn until the arena goes
     this.goreScars = []; this.goreLullT = 0; this.goreQuiet = 0;         // the aftermath: where blasts landed, and how long the room has been still
     this.goreT = 0; this.goreWet = 0; this.goreWetCol = '154,20,20'; this.goreStepX = 0; this.goreCam = 0; this.goreBleedT = 0; this.goreHp = null; this.goreDead = false; this.goreLast = null;
     this.goreOil = [0x16130f, 0x221c14, 0x0c0b0a, 0x2e2418]; this.goreChar = [0x1a0f0a, 0x2a140a, 0x100a08];
@@ -25430,6 +25457,27 @@ Object.assign(GameScene.prototype, {
       arc: 'cook', shock: 'cook', tether: 'cook', microwave: 'cook', cryo: 'ice', shatter: 'ice', acid: 'melt', gas: 'melt',
     };
     this.goreDry = new Set(['flame', 'burn', 'cryo', 'arc', 'microwave', 'heatray', 'acid', 'gas', 'net', 'stasis']);   // hits that draw no blood
+  },
+  // A boss's fall, on top of xbDeath's blasts. Six stages over two seconds: each tears a sheet of plating (or of
+  // flesh, for the Queen) off the place it stood, heavier each time, with a tearing sound. The last leaves a wreck on
+  // the floor below that burns and smokes until the arena goes. Cosmetic: its own random numbers, nothing it can hurt.
+  goreBossFall(cx, cy, flesh) {
+    if (!OPTS.gore || !this.gorePools) return;
+    const cols = flesh ? BLOOD_NUM : [0x5a626c, 0x8a929c, 0x3a4048, 0xc86a20];
+    for (let i = 0; i < 6; i++) this.time.delayedCall(180 + i * 330, () => {
+      if (!this.gorePools) return;
+      const x = cx + crand(-22, 22), y = cy + crand(-18, 14), k = 1 + i * 0.25;
+      this.cfx.emit(x, y, { n: Math.round(7 * k), speed: [90, 300 * k], angle: -Math.PI / 2, spread: 2.4, life: [0.7, 1.5], size: [7, 3], cols, g: 620, drag: 0.4, mode: flesh ? 2 : 0, cosmetic: true });
+      this.cfx.emit(x, y, { n: Math.round(5 * k), speed: [40, 160], life: [0.25, 0.6], size: [3, 1], cols: flesh ? [0xff5a4a, 0xc41818] : [0xfff0a0, 0xffb040], add: !flesh, drag: 1.5, cosmetic: true });
+      this.cfx.emit(x, y, { n: 3, angle: -Math.PI / 2, spread: 0.8, speed: [10, 40], life: [1, 2], size: [6, 14], cols: [0x4a4642, 0x34312f], alpha: [0.4, 0], g: -26, cosmetic: true });
+      if (flesh) { this.goreStain(x, y + 20, 5); Sfx.squelch(1.2); } else Sfx.tear();
+      if (i === 5) {
+        let fy = cy; for (let d = 0; d < 240 && !this.solidAt(cx, fy + 2); d += 2) fy += 2;
+        if (this.goreWrecks.length >= 3) this.goreWrecks.shift();
+        this.goreWrecks.push({ x: cx, y: fy, flesh });
+        for (let j = 0; j < 8; j++) this.goreBit(flesh ? cpick(['g_flesh1', 'g_flesh2', 'g_chunk', 'g_bone']) : cpick(['g_shard', 'g_beam', 'g_bar']), cx + crand(-20, 20), fy - 6, crand(-120, 120), crand(-220, -60), flesh ? 0 : 1);
+      }
+    });
   },
   goreSeen(x, y) { if (!this.gorePools || !OPTS.gore) return false; const v = this.cameras.main.worldView; return x > v.x - 60 && x < v.right + 60 && y > v.y - 60 && y < v.bottom + 60; },
   gorePaintDrop(x, y, col, wall) {                                       // paintDrop, from the cosmetic generator
@@ -25696,6 +25744,16 @@ Object.assign(GameScene.prototype, {
       if (fxRandom() < dt * 9) this.cfx.emit(E.x, E.y, { n: 1, angle: -Math.PI / 2, spread: 0.8, speed: [6, 30], life: [0.3, 0.8], size: [1, 1], cols: [0xffe080, 0xff8a20, 0xa02008], add: true, g: -20, drag: 1, cosmetic: true });
       if (fxRandom() < dt * 5) this.cfx.emit(E.x, E.y - 1, { n: 1, angle: -Math.PI / 2, spread: 0.4, speed: [8, 24], life: [0.6, 1.3], size: [2, 4], cols: [0x4a4642, 0x34312f], alpha: [0.35, 0], g: -30, drag: 1.2, cosmetic: true });
     }
+    if ((this.goreWreckT -= dt) <= 0) {                                  // a boss's wreck burns on
+      this.goreWreckT = 0.12;
+      for (const K of this.goreWrecks) {
+        if (!this.goreSeen(K.x, K.y)) continue;
+        const x = K.x + crand(-22, 22);
+        if (!K.flesh) this.cfx.emit(x, K.y - 2, { n: 1, angle: -Math.PI / 2, spread: 0.5, speed: [20, 70], life: [0.3, 0.7], size: [6, 1], cols: [0xfff0a0, 0xffb040, 0xff6a10], add: true, g: -60, cosmetic: true });
+        if (fxRandom() < 0.5) this.cfx.emit(x, K.y - 8, { n: 1, angle: -Math.PI / 2, spread: 0.4, speed: [14, 40], life: [1.4, 2.6], size: [5, 14], cols: K.flesh ? [0xd8c8c8, 0xa89898] : [0x4a4642, 0x24211f], alpha: [0.4, 0], g: -24, cosmetic: true });
+        if (fxRandom() < 0.04) Sfx.fireRoar();
+      }
+    }
     // The aftermath. Once the last foe is down the room goes still: for the first 8 seconds smoke threads up from where
     // the blasts landed and steam comes off the fresh pools, and for as long as it stays still flies gather over the
     // meat and the bodies, and a thin haze drifts through. The next wave clears the air.
@@ -25712,7 +25770,7 @@ Object.assign(GameScene.prototype, {
         if (q > 2) {                                                     // flies: specks that jitter over what's lying about
           let n = 0;
           for (const g of this.gibList) { if (n >= 16) break; if (!g.active || g.shell || g.metal || g.dry || !g.body.blocked.down || fxRandom() > 0.12 || !this.goreSeen(g.x, g.y)) continue; n++; this.cfx.emit(g.x, g.y - 5, { n: 2, speed: [18, 60], life: [0.6, 1.4], size: [2, 1], cols: [0x9a9080, 0x4a4438], randCol: true, drag: 0.6, g: -8, jitter: 5, cosmetic: true }); }
-          for (const rd of this.ragdolls) { if (n >= 22) break; if (!rd.asleep || rd.fade || rd.char >= 0.8 || fxRandom() > 0.5) continue; const p = rd.pts[2]; if (!this.goreSeen(p.x, p.y)) continue; n++; this.cfx.emit(p.x, p.y - 6, { n: 2, speed: [18, 60], life: [0.6, 1.4], size: [2, 1], cols: [0x9a9080, 0x4a4438], randCol: true, drag: 0.6, g: -8, jitter: 7, cosmetic: true }); }
+          for (const rd of this.ragdolls) { if (n >= 22) break; if (!rd.asleep || rd.fade || rd.char >= 0.8 || fxRandom() > 0.5) continue; const p = rd.pts[2]; if (!this.goreSeen(p.x, p.y)) continue; n++; Sfx.flies(); this.cfx.emit(p.x, p.y - 6, { n: 2, speed: [18, 60], life: [0.6, 1.4], size: [2, 1], cols: [0x9a9080, 0x4a4438], randCol: true, drag: 0.6, g: -8, jitter: 7, cosmetic: true }); }
         }
         if (fxRandom() < 0.6) this.cfx.emit(v.x + crand(0, v.width), v.y + crand(v.height * 0.3, v.height), { n: 1, angle: crand(-0.2, 0.2), spread: 0.3, speed: [6, 18], life: [2.5, 4.5], size: [10, 22], cols: [0x6a6660, 0x4a4844], alpha: [0.16, 0], g: -4, cosmetic: true });   // haze
       }
@@ -26145,6 +26203,9 @@ class HudScene extends Phaser.Scene {
     this.flashG = this.add.graphics().setDepth(1);
     this.g = this.add.graphics().setDepth(2);
     new PixelLabel(this, 26, 20, 'hud_hplbl', { text: 'HEALTH', align: 'left', scale: 2, color: '#8f9bab', shadow }).setDepth(3);
+    // ?fps=1: frame time over the last half second (mean and worst, in ms) and frames a second, under the weapon list
+    this.fpsOn = new URLSearchParams(location.search).get('fps') === '1'; this.fpsN = 0; this.fpsSum = 0; this.fpsMax = 0;
+    if (this.fpsOn) this.lblFps = new PixelLabel(this, 26, 208, 'hud_fps', { maxChars: 30, text: 'FRAME -- MS', align: 'left', scale: 2, color: '#7fe0a0', shadow }).setDepth(3);
     this.lblHp = new PixelLabel(this, 304, 16, 'hud_hp', { maxChars: 3, text: '100', align: 'right', scale: 3, color: '#ffffff', shadow }).setDepth(3);
     // arsenal round: a ribbon of 9 slots (the gun in hand and 4 either side) that slides as you swap
     this.ribPos = 0; this.ribPop = 0; this.lockedIds = [];
@@ -26611,6 +26672,10 @@ class HudScene extends Phaser.Scene {
   }
   update(time, delta) {
     const dt = Math.min(delta, 50) / 1000; this.hudFrame++;
+    if (this.fpsOn) {
+      this.fpsN++; this.fpsSum += delta; this.fpsMax = Math.max(this.fpsMax, delta);
+      if (this.fpsSum >= 500) { const ms = this.fpsSum / this.fpsN; this.lblFps.setText('FRAME ' + Math.round(ms) + ' MS  WORST ' + Math.round(this.fpsMax) + '  ' + Math.round(1000 / ms) + ' FPS'); this.fpsN = 0; this.fpsSum = 0; this.fpsMax = 0; }
+    }
     const gsr = this.scene.get('Game');
     if (gsr && gsr.sys.isActive()) {                                     // sentry status + rampage timer, read from the game
       const st = gsr.sentry ? 'T SENTRY ' + Math.ceil(gsr.sentry.t) + 'S' : gsr.time.now >= gsr.sentryReadyAt ? 'T SENTRY READY' : 'T SENTRY ' + Math.ceil((gsr.sentryReadyAt - gsr.time.now) / 1000);
