@@ -22,6 +22,7 @@
 //   - the ruin rules (ruin.js): fire burns a crate through, a drum leaves fire, a big blast brings ceiling down
 //   - the pile rules (pile.js): chunks and corpses that stay, oil off dead machines, three more drums an arena, and
 //     kills that throw no red
+//   - the dread rules (dread.js): foes beside a burst run, a foe in oil skids, a rail slug goes through three crates
 //   - every arena's nav graph, with the player's long drops and wall climbs: each standing cell reaches the start
 //     and gets back (#125); no blast strands a deck (#188); a Gunship can cross every arena at its height (#200)
 //   - the campaign checkpoint checks (checkpoint.js): save at the Furnace lift, reload and Continue, die and retry
@@ -139,7 +140,7 @@ const browser = await chromium.launch({
   ...(process.env.PLAYTEST_CHROME ? { executablePath: process.env.PLAYTEST_CHROME } : { channel: 'chrome' }),
   args: ['--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
 });
-const scripts = Object.fromEntries(await Promise.all(['harness', 'campaign-bot', 'vibe', 'twotab', 'daily', 'kinds', 'props', 'checkpoint', 'lab', 'lab-sweep', 'modes', 'tactics', 'pol', 'gore', 'wreck', 'ruin', 'pile'].map(async f => [f, await readFile(join(here, f + '.js'), 'utf8')])));
+const scripts = Object.fromEntries(await Promise.all(['harness', 'campaign-bot', 'vibe', 'twotab', 'daily', 'kinds', 'props', 'checkpoint', 'lab', 'lab-sweep', 'modes', 'tactics', 'pol', 'gore', 'wreck', 'ruin', 'pile', 'dread'].map(async f => [f, await readFile(join(here, f + '.js'), 'utf8')])));
 const failures = [];
 const t0 = Date.now(), secs = () => ((Date.now() - t0) / 1000).toFixed(0) + 's';
 const lost = [];                                                     // campaigns that lost or stalled, allowed by --min-wins
@@ -903,6 +904,10 @@ try {
   await check('the pile rules: chunks and corpses stay longer, a dead machine leaves oil that burns and does not slow, every arena has three more drums, and a kill by fire, current, cold or acid throws no red', async ctx => {
     const page = await open(ctx, ['pile']);
     return (await page.evaluate(() => PI.check())).fails;
+  });
+  await check('the dread rules: a foe beside one that bursts runs from it, a foe in oil skids, and a rail slug goes through three crates', async ctx => {
+    const page = await open(ctx, ['dread']);
+    return (await page.evaluate(() => DR.check())).fails;
   });
   await check('flying bosses close in over the Wrecking Yard ball without being hit, and the ball alone breaks no Overseer node', async ctx => {
     const page = await open(ctx, []);

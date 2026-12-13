@@ -328,6 +328,10 @@
                           machine (not a boss, not the smallest) leaves a 24 px oil slick for 8 s: fire lights it,
                           it burns like tar, it doesn't slow you. Each arena has 9 drums. Burning patches that
                           overlap burn you as one: a hit every 0.3 s at most.
+    Dread ............... A burst foe, a drum going up or a cave-in sends foes within 56 px (84 for the drum and
+                          the cave-in) running from you for 0.5 s; not bosses, fliers, elites or foes over 45 health.
+                          A walker in oil is stunned 0.5 s, once every 2.5 s. The ripper, the quake and the
+                          cannon ball bite tiles twice as hard.
     Headshots ........... x2 damage on humanoid heads (top quarter of the body); headshot kills pop the head
     Enemy HP ............ Grunt 45 (4 nails / 1-2 blasts / 1 grenade / 1 rocket)
                           Drone 30 (3 nails / 1 blast / 1 grenade / 1 rocket)
@@ -1136,6 +1140,11 @@ const TUNE = {
   // dies leaves an oil slick `oil` px wide for oilT seconds: it lights and burns like tar, but it doesn't slow you.
   // Each arena gets `drums` more drums, put where its floor is emptiest (extraDrums in art.js).
   PILE:    { bodies: 24, chunk: 3, oil: 24, oilT: 8, drums: 3 },
+  // The dread round. A foe that bursts, a drum that goes up or a ceiling that comes down sends the small fry within
+  // r px running away from you for run seconds (bosses, fliers, elites and anything with more than hp health stand firm).
+  // A walker that steps in an oil slick skids: stunned for slip seconds, once every slipGap. The heavy guns cut deeper:
+  // a rail slug goes through rail breakable tiles, and the ripper, the quake and the cannon ball bite tiles tile times as hard.
+  DREAD:   { r: 56, run: 0.5, hp: 45, slip: 0.5, slipGap: 2.5, rail: 3, tile: 2 },
   RUIN:    { crate: 7, drumFire: true, caveR: 56, caveReach: 44, caveN: [1, 3], caveGap: 1500, caveDelay: 220, caveSpread: 30 },
   WALL:    { slide: 90, reach: 3, climbX: 55, jumpX: 110, crossX: 160, jumpK: 1.07, grace: 160, lock: 45 },
   // ---- ironclad round ----
@@ -10412,6 +10421,7 @@ class GameScene extends Phaser.Scene {
     }
     if (D.deathFlash) { this.fx.emit(cx, cy, { n: 22, speed: [40, 180], life: [0.3, 0.7], size: [3, 1], cols: D.deathFlash, add: true, drag: 2 }); this.spawnLight(cx, cy, 'glow', D.deathFlash.at(-1), 2, 3.5, 0.9, 0.3); }
     if (D.killZoom) this.zoomPunch = Math.max(this.zoomPunch, D.killZoom);
+    if (!rag && !D.tiny) this.dread(cx, cy);                              // expansion: dread (it burst: the ones beside it bolt)
     if (!rag && !D.molten && !D.mech && Math.hypot(this.player.x - cx, this.player.y - cy) < 70) BUS.emit('splat', src === 'rocket' || src === 'ripper' ? 6 : 3, DRY_COLS[DRY_KILL[src]]?.lens);   // too close: it gets on the lens (not red from a kill that spills none)
     const power = Math.max(D.gibPower || 1, src === 'rocket' || src === 'execute' ? 1.7 : src === 'pellet' ? 1.25 : 1), charred = e.burnT > 0, shat = src === 'shatter', dry = DRY_COLS[DRY_KILL[src]];   // dry: no red from this kill
     if (shat) {                                                       // frozen solid: it goes like glass
@@ -13608,9 +13618,9 @@ Object.assign(GameScene.prototype, {
     let pierced = 0;
     for (let d = 0; d < W.range; d += 3) {
       const x = this.shoulder.x + ca * d, y = this.shoulder.y + sa * d;
-      if (this.solidAt(x, y)) {                                         // punches through up to 3 breakable tiles
+      if (this.solidAt(x, y)) {                                         // punches through up to TUNE.DREAD.rail breakable tiles
         const tx = Math.floor(x / TS), ty = Math.floor(y / TS);
-        if (pierced < 3 && this.breakable(tx, ty)) { pierced++; this.destroyTile(tx, ty, true); } else break;
+        if (pierced < TUNE.DREAD.rail && this.breakable(tx, ty)) { pierced++; this.destroyTile(tx, ty, true); } else break;
       }
       ex = x; ey = y;
       for (const e of this.enemies.getChildren()) {
@@ -14313,7 +14323,7 @@ Object.assign(GameScene.prototype, {
       if (g.stuckT > 0) { g.stuckT = 0; g.body.setAllowGravity(true); }
     }
     const tx = Math.floor(x1 / TS), ty = Math.floor(y1 / TS);
-    if (TILE_HP[this.tileAt(tx, ty)]) { this.damageTile(tx, ty, W.tile); bit = true; this.fxSparks(x1, y1, 3, a + Math.PI, 1.6, [60, 200]); this.fx.emit(x1, y1, { n: 2, speed: [40, 120], life: [0.3, 0.6], size: [2, 1], cols: [0x9a5e2e, 0x6e4222], g: 500, mode: 1 }); }
+    if (TILE_HP[this.tileAt(tx, ty)]) { this.damageTile(tx, ty, W.tile * TUNE.DREAD.tile); bit = true; this.fxSparks(x1, y1, 3, a + Math.PI, 1.6, [60, 200]); this.fx.emit(x1, y1, { n: 2, speed: [40, 120], life: [0.3, 0.6], size: [2, 1], cols: [0x9a5e2e, 0x6e4222], g: 500, mode: 1 }); }
     else if (this.solidAt(x1, y1)) { bit = true; this.fxSparks(x1, y1, 5, a + Math.PI, 1.6, [80, 260]); if (Math.random() < 0.4) Sfx.clang(0.25); }
     for (const list of [this.ebulletList, this.boltList]) for (const b of list) {     // the blade eats incoming fire
       if (!b.active || this.segDist(b.x, b.y, x0, y0, x1, y1)[0] > W.half + 3) continue;
@@ -15368,7 +15378,7 @@ Object.assign(GameScene.prototype, {
         const nx = B.x + B.vx * dt / n, ny = B.y + B.vy * dt / n, sp = Math.hypot(B.vx, B.vy) || 1, ux = B.vx / sp, uy = B.vy / sp;
         if (this.solidAt(nx, ny)) {
           const tx = Math.floor(nx / TS), ty = Math.floor(ny / TS);
-          if (TILE_HP[this.tileAt(tx, ty)] && sp > 160 && this.damageTile(tx, ty, T.tile * B.k)) { B.vx *= 0.8; B.vy *= 0.8; B.k *= 0.85; this.shake(90, 0.005); Sfx.cannonHit(0.8); }   // smashed through
+          if (TILE_HP[this.tileAt(tx, ty)] && sp > 160 && this.damageTile(tx, ty, T.tile * B.k * TUNE.DREAD.tile)) { B.vx *= 0.8; B.vy *= 0.8; B.k *= 0.85; this.shake(90, 0.005); Sfx.cannonHit(0.8); }   // smashed through
           if (this.solidAt(nx, ny)) { stop = this.cannonBounce(B, nx, ny, sp); break; }
         }
         B.x = nx; B.y = ny;
@@ -15463,7 +15473,7 @@ Object.assign(GameScene.prototype, {
         for (let k = 0; k < 6; k++) L.fillRect(Math.round(Q.x - Q.dir * k), Q.y + 1 + (Math.random() < 0.4 ? 1 : 0), 1, 1);
         L.globalCompositeOperation = 'source-over'; this.lvlMark(Q.x, Q.y, 6);
         const tx = Math.floor(Q.x / TS), ty = Math.floor((Q.y + 2) / TS), key = 't' + tx + ',' + ty;   // breakable floor it runs over: cracked once
-        if (TILE_HP[this.tileAt(tx, ty)] && !Q.hit.has(key)) { Q.hit.add(key); this.damageTile(tx, ty, T.tile); }
+        if (TILE_HP[this.tileAt(tx, ty)] && !Q.hit.has(key)) { Q.hit.add(key); this.damageTile(tx, ty, T.tile * TUNE.DREAD.tile); }
       }
       if ((Q.fxT -= dt) <= 0) { Q.fxT = 0.2; Sfx.rumble(0.6); }
       for (const e of this.enemies.getChildren()) {
@@ -21988,6 +21998,7 @@ Object.assign(GameScene.prototype, {
   explodeBarrel(k) {
     const x = k.x, y = k.y; k.disableBody(true, true);
     if (TUNE.RUIN.drumFire) this.spawnFirePatch(x, y);                  // expansion: ruin (its fuel burns where it stood)
+    this.dread(x, y, TUNE.DREAD.r * 1.5);
     for (let i = 0; i < 4; i++) this.spawnGib('g_barrel', x, y, rand(-220, 220), rand(-340, -140), 'metal');
     if (k.byFoe) { k.byFoe = false; this.explode(x, y, BARREL_FOE); return; }   // a foe set it off: a hostile blast, and no style for you
     this.explode(x, y, TUNE.BARREL);
@@ -22063,13 +22074,23 @@ Object.assign(GameScene.prototype, {
   },
   // expansion: ruin. A big blast of yours under solid ceiling brings some of it down: blocks drop a moment later
   // (dust first) and crush what they land on, you included, like any block that falls.
+  dread(x, y, r = TUNE.DREAD.r, t = TUNE.DREAD.run) {                   // expansion: dread (the small fry near something awful run from it)
+    if (!t) return 0; let n = 0;
+    for (const e of this.enemies.getChildren()) {
+      if (!e.alive || e.under || e.elite || e.def.boss || e.def.miniBoss || e.def.hp > TUNE.DREAD.hp || FLIERS.has(e.kind) || e.def.speed === 0 || !(e.def.kb > 0)) continue;
+      if (['bulwark', 'rammer', 'brood', 'burrower', 'turret', 'mimic'].includes(e.kind) || e.burnT > 0) continue;
+      const b = e.body; if (Math.hypot(b.center.x - x, b.center.y - y) > r) continue;
+      e.panicT = Math.max(e.panicT, t); e.panicDir = b.center.x < this.player.body.center.x ? -1 : 1; n++;   // away from you, so the fright never throws it at you
+    }
+    return n;
+  },
   caveIn(x, y) {
     const R = TUNE.RUIN, now = this.time.now;
     if (now < (this.caveT || 0) || this.solidAt(x, y)) return;
     let top = null;
     for (let d = 6; d <= R.caveReach; d += 2) if (this.solidAt(x, y - d)) { if (this.tileAt(Math.floor(x / TS), Math.floor((y - d) / TS)) === '#') top = (Math.floor((y - d) / TS) + 1) * TS; break; }
     if (top === null) return;
-    this.caveT = now + R.caveGap;
+    this.caveT = now + R.caveGap; this.dread(x, y, TUNE.DREAD.r * 1.5, TUNE.DREAD.run * 1.5);
     const n = randi(R.caveN[0], R.caveN[1]), drops = [];
     for (let i = 0; i < n; i++) {
       const X = x + rand(-R.caveSpread, R.caveSpread);
@@ -24100,6 +24121,7 @@ Object.assign(GameScene.prototype, {
         if (!e.alive || FLIERS.has(e.kind) || e.kind === 'tarspit' || e.under) continue;
         const b = e.body; if (Math.abs(b.center.x - P.x) > half + 2 || Math.abs(b.bottom - P.y) > 4) continue;
         if (e.burnT > 0 || e.def.molten) { this.igniteTar(P); break; }
+        if (P.oil) { if (TUNE.DREAD.slip && now >= (e.slipT || 0) && !e.def.boss && !e.def.miniBoss) { e.slipT = now + TUNE.DREAD.slipGap * 1000; e.stunT = Math.max(e.stunT, TUNE.DREAD.slip); } continue; }   // oil: it skids
         b.velocity.x *= 0.55;                                            // they wade too
       }
       if (P.gone) continue;

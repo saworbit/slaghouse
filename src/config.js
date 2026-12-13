@@ -151,6 +151,11 @@ const TUNE = {
   // dies leaves an oil slick `oil` px wide for oilT seconds: it lights and burns like tar, but it doesn't slow you.
   // Each arena gets `drums` more drums, put where its floor is emptiest (extraDrums in art.js).
   PILE:    { bodies: 24, chunk: 3, oil: 24, oilT: 8, drums: 3 },
+  // The dread round. A foe that bursts, a drum that goes up or a ceiling that comes down sends the small fry within
+  // r px running away from you for run seconds (bosses, fliers, elites and anything with more than hp health stand firm).
+  // A walker that steps in an oil slick skids: stunned for slip seconds, once every slipGap. The heavy guns cut deeper:
+  // a rail slug goes through rail breakable tiles, and the ripper, the quake and the cannon ball bite tiles tile times as hard.
+  DREAD:   { r: 56, run: 0.5, hp: 45, slip: 0.5, slipGap: 2.5, rail: 3, tile: 2 },
   RUIN:    { crate: 7, drumFire: true, caveR: 56, caveReach: 44, caveN: [1, 3], caveGap: 1500, caveDelay: 220, caveSpread: 30 },
   WALL:    { slide: 90, reach: 3, climbX: 55, jumpX: 110, crossX: 160, jumpK: 1.07, grace: 160, lock: 45 },
   // ---- ironclad round ----

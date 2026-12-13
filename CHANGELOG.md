@@ -7,6 +7,13 @@ All notable changes to SLAGHOUSE are recorded here. The format follows
 
 ### Added
 
+- **Foes fear it.** A foe that bursts, a drum that goes up or a ceiling that comes down sends the small fry beside it
+  running away from you for half a second. Bosses, fliers, elites and anything with more than 45 health stand firm.
+- **Foes skid in oil.** A walker that steps in an oil slick is stunned for half a second, once every 2.5 seconds. It
+  no longer wades through oil as if it were tar.
+- **Heavy guns cut deeper.** The ripper, the quake and the cannon ball bite tiles twice as hard. How many tiles a
+  rail slug goes through is now a value too, still three. The values are in a new `TUNE.DREAD` group, and
+  `dev/playtest/dread.js` checks the run, the skid and the rail.
 - **Bosses come apart.** The Crucible, the Grinder, the Queen, the Overseer and the Circuit shed plating (flesh, for
   the Queen) in six stages as they fall, and leave a wreck that burns and smokes until you leave the arena.
   Cosmetic, and off with GORE at LESS.

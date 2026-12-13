@@ -14,6 +14,7 @@ Object.assign(GameScene.prototype, {
   explodeBarrel(k) {
     const x = k.x, y = k.y; k.disableBody(true, true);
     if (TUNE.RUIN.drumFire) this.spawnFirePatch(x, y);                  // expansion: ruin (its fuel burns where it stood)
+    this.dread(x, y, TUNE.DREAD.r * 1.5);
     for (let i = 0; i < 4; i++) this.spawnGib('g_barrel', x, y, rand(-220, 220), rand(-340, -140), 'metal');
     if (k.byFoe) { k.byFoe = false; this.explode(x, y, BARREL_FOE); return; }   // a foe set it off: a hostile blast, and no style for you
     this.explode(x, y, TUNE.BARREL);
@@ -89,13 +90,23 @@ Object.assign(GameScene.prototype, {
   },
   // expansion: ruin. A big blast of yours under solid ceiling brings some of it down: blocks drop a moment later
   // (dust first) and crush what they land on, you included, like any block that falls.
+  dread(x, y, r = TUNE.DREAD.r, t = TUNE.DREAD.run) {                   // expansion: dread (the small fry near something awful run from it)
+    if (!t) return 0; let n = 0;
+    for (const e of this.enemies.getChildren()) {
+      if (!e.alive || e.under || e.elite || e.def.boss || e.def.miniBoss || e.def.hp > TUNE.DREAD.hp || FLIERS.has(e.kind) || e.def.speed === 0 || !(e.def.kb > 0)) continue;
+      if (['bulwark', 'rammer', 'brood', 'burrower', 'turret', 'mimic'].includes(e.kind) || e.burnT > 0) continue;
+      const b = e.body; if (Math.hypot(b.center.x - x, b.center.y - y) > r) continue;
+      e.panicT = Math.max(e.panicT, t); e.panicDir = b.center.x < this.player.body.center.x ? -1 : 1; n++;   // away from you, so the fright never throws it at you
+    }
+    return n;
+  },
   caveIn(x, y) {
     const R = TUNE.RUIN, now = this.time.now;
     if (now < (this.caveT || 0) || this.solidAt(x, y)) return;
     let top = null;
     for (let d = 6; d <= R.caveReach; d += 2) if (this.solidAt(x, y - d)) { if (this.tileAt(Math.floor(x / TS), Math.floor((y - d) / TS)) === '#') top = (Math.floor((y - d) / TS) + 1) * TS; break; }
     if (top === null) return;
-    this.caveT = now + R.caveGap;
+    this.caveT = now + R.caveGap; this.dread(x, y, TUNE.DREAD.r * 1.5, TUNE.DREAD.run * 1.5);
     const n = randi(R.caveN[0], R.caveN[1]), drops = [];
     for (let i = 0; i < n; i++) {
       const X = x + rand(-R.caveSpread, R.caveSpread);
@@ -2126,6 +2137,7 @@ Object.assign(GameScene.prototype, {
         if (!e.alive || FLIERS.has(e.kind) || e.kind === 'tarspit' || e.under) continue;
         const b = e.body; if (Math.abs(b.center.x - P.x) > half + 2 || Math.abs(b.bottom - P.y) > 4) continue;
         if (e.burnT > 0 || e.def.molten) { this.igniteTar(P); break; }
+        if (P.oil) { if (TUNE.DREAD.slip && now >= (e.slipT || 0) && !e.def.boss && !e.def.miniBoss) { e.slipT = now + TUNE.DREAD.slipGap * 1000; e.stunT = Math.max(e.stunT, TUNE.DREAD.slip); } continue; }   // oil: it skids
         b.velocity.x *= 0.55;                                            // they wade too
       }
       if (P.gone) continue;

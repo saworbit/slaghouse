@@ -298,9 +298,9 @@ Object.assign(GameScene.prototype, {
     let pierced = 0;
     for (let d = 0; d < W.range; d += 3) {
       const x = this.shoulder.x + ca * d, y = this.shoulder.y + sa * d;
-      if (this.solidAt(x, y)) {                                         // punches through up to 3 breakable tiles
+      if (this.solidAt(x, y)) {                                         // punches through up to TUNE.DREAD.rail breakable tiles
         const tx = Math.floor(x / TS), ty = Math.floor(y / TS);
-        if (pierced < 3 && this.breakable(tx, ty)) { pierced++; this.destroyTile(tx, ty, true); } else break;
+        if (pierced < TUNE.DREAD.rail && this.breakable(tx, ty)) { pierced++; this.destroyTile(tx, ty, true); } else break;
       }
       ex = x; ey = y;
       for (const e of this.enemies.getChildren()) {
@@ -1003,7 +1003,7 @@ Object.assign(GameScene.prototype, {
       if (g.stuckT > 0) { g.stuckT = 0; g.body.setAllowGravity(true); }
     }
     const tx = Math.floor(x1 / TS), ty = Math.floor(y1 / TS);
-    if (TILE_HP[this.tileAt(tx, ty)]) { this.damageTile(tx, ty, W.tile); bit = true; this.fxSparks(x1, y1, 3, a + Math.PI, 1.6, [60, 200]); this.fx.emit(x1, y1, { n: 2, speed: [40, 120], life: [0.3, 0.6], size: [2, 1], cols: [0x9a5e2e, 0x6e4222], g: 500, mode: 1 }); }
+    if (TILE_HP[this.tileAt(tx, ty)]) { this.damageTile(tx, ty, W.tile * TUNE.DREAD.tile); bit = true; this.fxSparks(x1, y1, 3, a + Math.PI, 1.6, [60, 200]); this.fx.emit(x1, y1, { n: 2, speed: [40, 120], life: [0.3, 0.6], size: [2, 1], cols: [0x9a5e2e, 0x6e4222], g: 500, mode: 1 }); }
     else if (this.solidAt(x1, y1)) { bit = true; this.fxSparks(x1, y1, 5, a + Math.PI, 1.6, [80, 260]); if (Math.random() < 0.4) Sfx.clang(0.25); }
     for (const list of [this.ebulletList, this.boltList]) for (const b of list) {     // the blade eats incoming fire
       if (!b.active || this.segDist(b.x, b.y, x0, y0, x1, y1)[0] > W.half + 3) continue;
@@ -2058,7 +2058,7 @@ Object.assign(GameScene.prototype, {
         const nx = B.x + B.vx * dt / n, ny = B.y + B.vy * dt / n, sp = Math.hypot(B.vx, B.vy) || 1, ux = B.vx / sp, uy = B.vy / sp;
         if (this.solidAt(nx, ny)) {
           const tx = Math.floor(nx / TS), ty = Math.floor(ny / TS);
-          if (TILE_HP[this.tileAt(tx, ty)] && sp > 160 && this.damageTile(tx, ty, T.tile * B.k)) { B.vx *= 0.8; B.vy *= 0.8; B.k *= 0.85; this.shake(90, 0.005); Sfx.cannonHit(0.8); }   // smashed through
+          if (TILE_HP[this.tileAt(tx, ty)] && sp > 160 && this.damageTile(tx, ty, T.tile * B.k * TUNE.DREAD.tile)) { B.vx *= 0.8; B.vy *= 0.8; B.k *= 0.85; this.shake(90, 0.005); Sfx.cannonHit(0.8); }   // smashed through
           if (this.solidAt(nx, ny)) { stop = this.cannonBounce(B, nx, ny, sp); break; }
         }
         B.x = nx; B.y = ny;
@@ -2153,7 +2153,7 @@ Object.assign(GameScene.prototype, {
         for (let k = 0; k < 6; k++) L.fillRect(Math.round(Q.x - Q.dir * k), Q.y + 1 + (Math.random() < 0.4 ? 1 : 0), 1, 1);
         L.globalCompositeOperation = 'source-over'; this.lvlMark(Q.x, Q.y, 6);
         const tx = Math.floor(Q.x / TS), ty = Math.floor((Q.y + 2) / TS), key = 't' + tx + ',' + ty;   // breakable floor it runs over: cracked once
-        if (TILE_HP[this.tileAt(tx, ty)] && !Q.hit.has(key)) { Q.hit.add(key); this.damageTile(tx, ty, T.tile); }
+        if (TILE_HP[this.tileAt(tx, ty)] && !Q.hit.has(key)) { Q.hit.add(key); this.damageTile(tx, ty, T.tile * TUNE.DREAD.tile); }
       }
       if ((Q.fxT -= dt) <= 0) { Q.fxT = 0.2; Sfx.rumble(0.6); }
       for (const e of this.enemies.getChildren()) {

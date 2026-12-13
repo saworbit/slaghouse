@@ -1675,6 +1675,7 @@ class GameScene extends Phaser.Scene {
     }
     if (D.deathFlash) { this.fx.emit(cx, cy, { n: 22, speed: [40, 180], life: [0.3, 0.7], size: [3, 1], cols: D.deathFlash, add: true, drag: 2 }); this.spawnLight(cx, cy, 'glow', D.deathFlash.at(-1), 2, 3.5, 0.9, 0.3); }
     if (D.killZoom) this.zoomPunch = Math.max(this.zoomPunch, D.killZoom);
+    if (!rag && !D.tiny) this.dread(cx, cy);                              // expansion: dread (it burst: the ones beside it bolt)
     if (!rag && !D.molten && !D.mech && Math.hypot(this.player.x - cx, this.player.y - cy) < 70) BUS.emit('splat', src === 'rocket' || src === 'ripper' ? 6 : 3, DRY_COLS[DRY_KILL[src]]?.lens);   // too close: it gets on the lens (not red from a kill that spills none)
     const power = Math.max(D.gibPower || 1, src === 'rocket' || src === 'execute' ? 1.7 : src === 'pellet' ? 1.25 : 1), charred = e.burnT > 0, shat = src === 'shatter', dry = DRY_COLS[DRY_KILL[src]];   // dry: no red from this kill
     if (shat) {                                                       // frozen solid: it goes like glass
